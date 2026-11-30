@@ -18,6 +18,7 @@ import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.BOARD_TAG
@@ -26,6 +27,7 @@ import com.biskyt.mybackgammon.ui.game.panelTag
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,7 +91,7 @@ class GameScreenUiTest {
 
     @Test
     fun `taps follow the board when White plays clockwise`() {
-        vm.setWhiteClockwise(true)
+        vm.setOptions(BoardOptions(whiteClockwise = true))
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Start").performClick()
         compose.waitForIdle()
@@ -99,11 +101,28 @@ class GameScreenUiTest {
         assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
     }
 
+    @Test
+    fun `with White at the top, the panels change places and taps follow the turned board`() {
+        vm.setOptions(BoardOptions(top = Side.WHITE))
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        val white = compose.onNodeWithTag(panelTag(Side.WHITE)).fetchSemanticsNode().boundsInRoot
+        val black = compose.onNodeWithTag(panelTag(Side.BLACK)).fetchSemanticsNode().boundsInRoot
+        assertTrue(white.top < black.top)
+        tapPoint(8)
+        tapPoint(5)
+        compose.waitForIdle()
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+    }
+
     /** Taps the middle of [point]'s column on the board. */
     private fun tapPoint(point: Int) {
         compose.onNodeWithTag(BOARD_TAG).performTouchInput {
-            val layout = BoardLayout(width.toFloat(), height.toFloat(), vm.state.value.whiteClockwise)
-            click(layout.column(point).center.let { Offset(it.x, it.y) })
+            val options = vm.state.value.options
+            val at = BoardLayout(width.toFloat(), height.toFloat(), options.whiteClockwise).column(point).center
+            // With White at the top, the board is turned round on the screen.
+            click(if (options.top == Side.WHITE) Offset(width - at.x, height - at.y) else at)
         }
     }
 }

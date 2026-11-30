@@ -1,6 +1,7 @@
 package com.biskyt.mybackgammon.ui.game
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -35,11 +36,13 @@ import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -74,6 +77,7 @@ import com.biskyt.mybackgammon.ui.theme.BoardTheme
 import com.biskyt.mybackgammon.ui.theme.CheckerColours
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -81,8 +85,14 @@ import kotlin.math.sin
 /** The test tag of the board. */
 const val BOARD_TAG = "board"
 
-/** The turn, in degrees, that makes text face [this] side's player: White sits at the bottom, Black at the top. */
-val Side.facing: Float get() = if (this == Side.WHITE) 0f else 180f
+/**
+ * The turn, in degrees, that makes text on the board face [this] side's player. The board is drawn with White at the
+ * bottom (GameScreen turns the whole board round when White sits at the top).
+ */
+private val Side.facing: Float get() = if (this == Side.WHITE) 0f else 180f
+
+/** Turns this element round when [on], to face the player at the top of the screen. */
+fun Modifier.upsideDown(on: Boolean): Modifier = if (on) rotate(180f) else this
 
 /**
  * The board, drawn with depth: a raised frame, sunken playing fields and trays, shaded points, and checkers, dice and
@@ -97,11 +107,13 @@ fun BoardView(
     game: Game,
     picked: Target?,
     games: Int,
+    gameKey: Any,
+    bottom: Side,
     clockwise: Boolean,
     canUndo: Boolean,
     onTap: (Target) -> Unit,
     onDragStart: (Target) -> Unit,
-    onDrop: (Target?) -> Unit,
+    onDrop: (Target?) -> Boolean,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -115,10 +127,13 @@ fun BoardView(
     val turn = game.turn
     val tumble = rememberTumble(game, games)
     val pulse = rememberPulse(picked != null)
-    // One layout for the taps and the Undo button, made again only when the size or the direction changes.
+    // One layout for the taps, the landings and the Undo button, made again only when the size or the direction changes.
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
     val layout = remember(boardSize, clockwise) { BoardLayout(boardSize.width.toFloat(), boardSize.height.toFloat(), clockwise) }
     val current by rememberUpdatedState(layout)
+    // Where a drag let go of a checker that then moved: its landing starts from the finger.
+    val letGo = remember { arrayOfNulls<Offset>(1) }
+    val landing = rememberLanding(game, gameKey, layout, boardSize != IntSize.Zero, letGo)
     Box(
         modifier
             .testTag(BOARD_TAG)
@@ -137,7 +152,8 @@ fun BoardView(
                         dragAt = dragAt?.plus(amount)
                     },
                     onDragEnd = {
-                        drop(dragAt?.let { current.targetAt(it) })
+                        val at = dragAt
+                        if (drop(at?.let { current.targetAt(it) })) letGo[0] = at
                         dragAt = null
                     },
                     onDragCancel = {
@@ -153,9 +169,15 @@ fun BoardView(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val l = BoardLayout(size.width, size.height, clockwise)
-            drawCheckers(l, theme, game, picked)
-            drawCube(l, theme, game, measurer)
+            drawCheckers(l, theme, game, picked, landing.flights)
+            drawCube(l, theme, game, bottom, measurer)
             (game.phase as? Phase.Moving)?.let { drawDice(l, theme, turn, it, tumble.value) }
+        }
+        // The flying checkers in a layer of their own: the animation draws only this layer again.
+        if (landing.flights.isNotEmpty()) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawFlights(BoardLayout(size.width, size.height, clockwise), theme, landing, picked?.let { Pick(turn, it) })
+            }
         }
         // The picked checker in a layer of its own: its pulse and a drag draw only this layer again.
         if (picked != null) {
@@ -193,6 +215,61 @@ private fun rememberTumble(game: Game, games: Int): State<Float> {
     }
     return tumble.asState()
 }
+
+/** The checkers flying to where they land, and how far they have gone (0 to 1). */
+private class Landing(val flights: List<Flight>, val progress: State<Float>)
+
+/**
+ * The landing animation: each time the board changes by a play (or an undo), the checkers that moved fly from where
+ * they were to where they landed. A new game or match ([gameKey] changed) does not fly. [letGo] holds where a drag let
+ * go of the checker that moved: the flight that lands nearest it starts from there.
+ */
+@Composable
+private fun rememberLanding(game: Game, gameKey: Any, layout: BoardLayout, ready: Boolean, letGo: Array<Offset?>): Landing {
+    val progress = remember { Animatable(1f) }
+    val shown = remember { arrayOf(game.board to gameKey) }
+    var flying by remember { mutableStateOf(emptyList<Flight>()) }
+    LaunchedEffect(game.board, gameKey) {
+        val (before, beforeKey) = shown[0]
+        shown[0] = game.board to gameKey
+        val finger = letGo[0].also { letGo[0] = null }
+        if (!ready || beforeKey != gameKey) return@LaunchedEffect
+        var list = flights(before, game.board, layout)
+        if (finger != null && list.isNotEmpty()) {
+            val dragged = list.minBy { (it.to - finger).getDistance() }
+            list = list.map { if (it === dragged) it.copy(from = finger) else it }
+        }
+        if (list.isEmpty()) return@LaunchedEffect
+        flying = list
+        try {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(LANDING_MS, easing = FastOutSlowInEasing))
+        } finally {
+            // Also when a newer change cuts the flight short: no checker stays in the air.
+            flying = emptyList()
+        }
+    }
+    return Landing(flying, progress.asState())
+}
+
+private const val LANDING_MS = 320
+
+/**
+ * The flying checkers: each goes along a straight line, lifted most in the middle, and settles as it lands. One going
+ * to the tray shrinks towards its slab. The checker that the player has picked up again is drawn lifted instead.
+ */
+private fun DrawScope.drawFlights(l: BoardLayout, theme: BoardTheme, landing: Landing, picked: Pick?) {
+    val p = landing.progress.value
+    val radius = l.checker / 2 * (1f + 0.18f * sin(PI.toFloat() * p))
+    for (f in landing.flights) {
+        if (picked != null && f.side == picked.side && f.target == picked.target) continue
+        val r = if (f.target == Target.Off) radius * (1f - 0.6f * p) else radius
+        drawChecker(lerp(f.from, f.to, p), r, theme.checker(f.side), theme)
+    }
+}
+
+/** The checker that the player picked up: [side]'s top checker at [target]. */
+private class Pick(val side: Side, val target: Target)
 
 /** More rolls than any one game has, to keep the count of rolls growing from game to game. */
 private const val ROLLS_A_GAME = 100_000L
@@ -316,22 +393,25 @@ private fun DrawScope.drawSunken(r: Rect, theme: BoardTheme) {
     drawRoundRect(Color.White.copy(alpha = 0.07f), Offset(r.left, r.bottom - 1.dp.toPx()), Size(r.width, 1.dp.toPx()))
 }
 
-private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game, picked: Target?) {
+private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game, picked: Target?, flying: List<Flight>) {
+    // The checkers still flying are not on their new place yet: [drawFlights] draws them.
+    fun arriving(side: Side, target: Target) = flying.count { it.side == side && it.target == target }
     val board = game.board
     val radius = l.checker / 2
     for (point in 1..Board.POINTS) {
         val side = if (board.points[point - 1] > 0) Side.WHITE else Side.BLACK
         val count = board.count(side, point)
-        // The picked checker (the top one) is drawn lifted, in its own layer: see [drawLifted].
-        val shown = if (picked == Target.Point(point)) count - 1 else count
+        // The picked checker (the top one) is drawn lifted, in its own layer: see [drawLifted]. It can be the one
+        // still flying there, so it is left out once.
+        val shown = count - maxOf(arriving(side, Target.Point(point)), if (picked == Target.Point(point)) 1 else 0)
         for (i in 0 until shown) drawChecker(l.checkerCentre(point, i, count), radius, theme.checker(side), theme)
     }
     for (side in Side.entries) {
         val count = board.bar(side)
-        val shown = if (picked == Target.Bar && side == game.turn) count - 1 else count
+        val shown = count - maxOf(arriving(side, Target.Bar), if (picked == Target.Bar && side == game.turn) 1 else 0)
         for (i in 0 until shown) drawChecker(l.barCentre(side, i), radius, theme.checker(side), theme)
         val c = theme.checker(side)
-        for (i in 0 until board.off(side)) {
+        for (i in 0 until board.off(side) - arriving(side, Target.Off)) {
             val slab = l.offSlab(side, i)
             val brush = Brush.verticalGradient(listOf(c.light, c.middle, c.dark), slab.top, slab.bottom)
             drawRoundRect(brush, slab.topLeft, slab.size, CornerRadius(slab.height / 2))
@@ -343,8 +423,8 @@ private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game
 private fun liftedFrom(l: BoardLayout, game: Game, picked: Target): Offset? {
     val board = game.board
     return when (picked) {
-        is Target.Point -> board.count(game.turn, picked.number).takeIf { it > 0 }?.let { l.checkerCentre(picked.number, it - 1, it) }
-        Target.Bar -> board.bar(game.turn).takeIf { it > 0 }?.let { l.barCentre(game.turn, it - 1) }
+        is Target.Point -> board.count(game.turn, picked.number).takeIf { it > 0 }?.let { l.centre(picked, game.turn, it - 1, it) }
+        Target.Bar -> board.bar(game.turn).takeIf { it > 0 }?.let { l.centre(picked, game.turn, it - 1, it) }
         Target.Off -> null
     }
 }
@@ -371,15 +451,15 @@ internal fun DrawScope.drawChecker(centre: Offset, radius: Float, c: CheckerColo
     if (lift != null) drawCircle(theme.pickedRing, radius + (2 + 2 * lift).dp.toPx(), centre, style = Stroke((3 + 1.5f * lift).dp.toPx()))
 }
 
-private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, measurer: TextMeasurer) {
+private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, bottom: Side, measurer: TextMeasurer) {
     val side = l.checker * 0.82f
     val centre = l.cubeCentre(game.cube.owner)
     drawBlock(centre - Offset(side / 2, side / 2), side, theme, alpha = 1f)
     // A cube in the middle shows 64, its highest face, as on a real board.
     val label = if (game.cube.owner == null && game.cube.value == 1) "64" else "${game.cube.value}"
     val text = measurer.measure(label, TextStyle(fontFamily = Fonts.serif, fontSize = (side * 0.45f).toSp(), color = theme.cubeText))
-    // The number faces the player who owns the cube. In the middle, it faces White.
-    drawCentred(text, centre, (game.cube.owner ?: Side.WHITE).facing)
+    // The number faces the player who owns the cube. In the middle, it faces the player at the bottom.
+    drawCentred(text, centre, (game.cube.owner ?: bottom).facing)
 }
 
 /** The dice in the half of the board on the mover's side. The dice already used are dim. */

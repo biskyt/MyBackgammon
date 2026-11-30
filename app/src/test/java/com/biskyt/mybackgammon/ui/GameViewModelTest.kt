@@ -138,10 +138,10 @@ class GameViewModelTest {
     fun `the stats open facing the player who asked`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
-        vm.showStats(Side.BLACK)
-        assertEquals(Side.BLACK, vm.state.value.statsFor)
+        vm.showStats(upsideDown = true)
+        assertEquals(true, vm.state.value.statsUpsideDown)
         vm.closeStats()
-        assertNull(vm.state.value.statsFor)
+        assertNull(vm.state.value.statsUpsideDown)
     }
 
     @Test

@@ -44,7 +44,11 @@ See also:
 - **Two players, one device** (pass and play). No computer player and no online play.
 - **Fully random dice:** `SecureDice` (core/Dice.kt) uses `SecureRandom.nextInt(6) + 1`. Nothing about the game changes a roll. `DiceTest` checks the faces with a chi-squared test.
 - **Full match rules:** a match to 1, 3, 5, 7, 9 or 11 points, or unlimited play. The doubling cube, gammons, backgammons and the Crawford rule.
-- **Face to face:** Black's panel is at the top, turned 180°, and White's is at the bottom. The phone lies flat between the players.
+- **Face to face:** the top player's panel is turned 180°. The phone lies flat between the players. Black sits at the
+  top by default; "At the bottom: White or Black" (New match and the menu, `BoardOptions.top`) changes it. The
+  board is drawn with White at the bottom and turned round on the screen when White is at the top, so every text on it
+  still faces its player. The menu and Stats face the player who opened them.
+- **Board options** (`data/BoardOptions.kt`, kept by `Settings.options`): the look, the way White plays and the seats.
 - **Each panel** shows the player's own pips left (large), the opponent's pips left (smaller and lighter), the match score and the buttons for that player.
 - **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
   makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
@@ -52,8 +56,11 @@ See also:
 - **Undo** is one round button in the middle of the tray, for both players. It takes back plays, also into the
   previous player's turn, until the next roll. It never takes back a roll or a finished game.
 - **Direction:** White plays anticlockwise (home bottom right, the default) or clockwise (home bottom left), on the
-  New match screen and in the menu (`Settings.whiteClockwise`). `BoardLayout(clockwise = true)` is the mirror image.
+  New match screen and in the menu (`BoardOptions.whiteClockwise`). `BoardLayout(clockwise = true)` is the mirror image.
 - **Dice** tumble for 0.7 s after a roll. This is only a picture: the roll is made first.
+- **Landing:** each checker that a play (or an undo) moved flies from where it was to where it lands, in 0.32 s
+  (`ui/game/Flight.kt`). A hit checker flies to the bar, and a dragged checker flies from the finger. A new game or
+  match does not fly (`gameKey`).
 - **The panel of the player who must act now** always has the accent frame, also while they move.
 - **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a pulsing gold ring and glow.
 - **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.
@@ -64,7 +71,7 @@ See also:
 - **Board numbers** (core/Board.kt): points 1 to 24. White moves from 24 down to 1, Black from 1 up to 24. White's bar is 25 and its off is 0. Black's bar is 0 and its off is 25. `Target` (ui/game/BoardLayout.kt) keeps the bar and the tray apart from the points, so one number never means two places.
 - **Legal moves** (core/Turn.kt): `Turn` does not list every play, because a double in a spread position has thousands of them. It works out the most dice that each position can use, and keeps the counts for the roll. A move is legal when the play can still use that many dice after it. It also applies the higher-die rule. `Matches.turn` keeps the last roll's `Turn` (`TurnCache`). `Rules.legalPlays` lists whole plays for tests only. `RulesTest` compares the plays with a plain list of every order of moves, on 300 random positions.
 - **Actions** (core/Match.kt): `Matches.actions(state, side)` says what each player can do now. The panels build their buttons from it, and `GameViewModel.act` performs an action only when it is open. A second fast press of a button does nothing.
-- **The board drawing and the taps** use the same `BoardLayout`, so they always agree. A UI test taps a point at `BoardLayout.column(point).center`.
+- **The board drawing and the taps** use the same `BoardLayout`, so they always agree. A UI test taps a point at `BoardLayout.column(point).center`, mirrored (`width - x`, `height - y`) when White sits at the top and the board is turned round (`GameScreenUiTest.tapPoint`).
 - **The saved match** is one JSON file (`MatchStore`, `match.json`, written with `AtomicFile`). Each change is saved in the background, and each save writes the newest match. `MainActivity.onStop` saves at once, so a move just before the app closes is kept. A file that cannot be read starts a new match, and a failed save keeps the last saved one.
 - **Stats** (core/StatsBook.kt): `StatsBook` keeps each match's finished games under the match's id (its start time), in `stats.json`. A player is their name, in either colour. `Totals` adds them up. Clear stats keeps the games of the match in play that finished before it out of the book (`clearedMatch`, `clearedGames`).
 - **Fonts** (DM Serif Display, Source Sans 3) are bundled in `res/font`, with their licences in `assets/licences`. The app loads nothing from the network.

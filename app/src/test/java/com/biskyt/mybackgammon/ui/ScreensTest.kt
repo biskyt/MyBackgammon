@@ -12,6 +12,7 @@ import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.board
+import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
@@ -40,27 +41,28 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = FOLD_OPEN)
-    fun `open, classic`() = shoot("fold-open-classic", Look.CLASSIC)
+    fun `open, classic`() = shoot("fold-open-classic", BoardOptions())
 
     @Test
     @Config(qualifiers = FOLD_OPEN)
-    fun `open, navy and turquoise`() = shoot("fold-open-navy", Look.NAVY)
+    fun `open, navy and turquoise`() = shoot("fold-open-navy", BoardOptions(look = Look.NAVY))
 
     @Test
     @Config(qualifiers = FOLD_OPEN)
-    fun `open, White plays clockwise`() {
-        settings.whiteClockwise = true
-        shoot("fold-open-clockwise", Look.CLASSIC)
-    }
+    fun `open, White plays clockwise`() = shoot("fold-open-clockwise", BoardOptions(whiteClockwise = true))
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `open, White at the top`() = shoot("fold-open-white-top", BoardOptions(top = Side.WHITE))
 
     @Test
     @Config(qualifiers = COVER_SIDEWAYS)
-    fun `folded and sideways`() = shoot("cover-sideways-classic", Look.CLASSIC)
+    fun `folded and sideways`() = shoot("cover-sideways-classic", BoardOptions())
 
     @Test
     @Config(qualifiers = COVER_UPRIGHT)
     fun `folded and upright asks to turn the phone`() {
-        compose.setContent { AppRoot(vm(Look.CLASSIC)) }
+        compose.setContent { AppRoot(vm(BoardOptions())) }
         compose.onNodeWithText("Turn your phone sideways").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/cover-upright.png")
     }
@@ -68,7 +70,7 @@ class ScreensTest {
     @Test
     @Config(qualifiers = FOLD_OPEN)
     fun `the new match screen`() {
-        settings.look = Look.CLASSIC
+        settings.options = BoardOptions()
         val vm = GameViewModel(MatchStore(dir), settings, { 1 }, io = Dispatchers.Unconfined)
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Match length").assertIsDisplayed()
@@ -78,7 +80,7 @@ class ScreensTest {
     @Test
     @Config(qualifiers = FOLD_OPEN)
     fun `the stats of a match`() {
-        settings.look = Look.CLASSIC
+        settings.options = BoardOptions()
         val vm = GameViewModel(MatchStore(dir), settings, FixedDice(3, 1), io = Dispatchers.Unconfined)
         vm.newMatch("Toby", "Sam", 5)
         vm.tap(Target.Point(8))
@@ -87,23 +89,23 @@ class ScreensTest {
         vm.tap(Target.Point(5))
         vm.act(Action.DOUBLE)
         vm.act(Action.DROP)
-        vm.showStats(Side.WHITE)
+        vm.showStats(upsideDown = false)
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Games won").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/stats.png")
     }
 
     /** The design's position: Toby (White) to move with 5 and 3, the checker on 13 picked up, Sam's checker on the bar. */
-    private fun shoot(name: String, look: Look) {
-        val vm = vm(look)
+    private fun shoot(name: String, options: BoardOptions) {
+        val vm = vm(options)
         vm.tap(Target.Point(13))
         compose.setContent { AppRoot(vm) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("screenshots/$name.png")
     }
 
-    private fun vm(look: Look): GameViewModel {
-        settings.look = look
+    private fun vm(options: BoardOptions): GameViewModel {
+        settings.options = options
         val board = board(
             white = mapOf(4 to 2, 5 to 2, 6 to 4, 8 to 3, 13 to 3, 20 to 1),
             black = mapOf(19 to 4, 17 to 3, 12 to 4, 21 to 2, 1 to 1),

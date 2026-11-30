@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.core.util.readText
 import androidx.core.util.writeText
 import com.biskyt.mybackgammon.core.MatchState
+import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.ui.theme.Look
 import java.io.File
@@ -80,18 +81,24 @@ private class JsonFile<T : Any>(private val path: File, private val serializer: 
     }
 }
 
-/** The player's choices that outlast a match: the look, and the names and length of the last match. */
+/** The player's choices that outlast a match: the board options, and the names and length of the last match. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    var look: Look
-        get() = Look.entries.firstOrNull { it.name == prefs.getString(LOOK, null) } ?: Look.CLASSIC
-        set(value) = prefs.edit { putString(LOOK, value.name) }
-
-    /** White plays clockwise (home at the bottom left), not anticlockwise (home at the bottom right, the default). */
-    var whiteClockwise: Boolean
-        get() = prefs.getBoolean(CLOCKWISE, false)
-        set(value) = prefs.edit { putBoolean(CLOCKWISE, value) }
+    var options: BoardOptions
+        get() {
+            val default = BoardOptions()
+            return BoardOptions(
+                look = Look.entries.firstOrNull { it.name == prefs.getString(LOOK, null) } ?: default.look,
+                whiteClockwise = prefs.getBoolean(CLOCKWISE, default.whiteClockwise),
+                top = Side.entries.firstOrNull { it.name == prefs.getString(TOP, null) } ?: default.top,
+            )
+        }
+        set(value) = prefs.edit {
+            putString(LOOK, value.look.name)
+            putBoolean(CLOCKWISE, value.whiteClockwise)
+            putString(TOP, value.top.name)
+        }
 
     val lastWhite: String? get() = prefs.getString(WHITE, null)
     val lastBlack: String? get() = prefs.getString(BLACK, null)
@@ -108,6 +115,7 @@ class Settings(context: Context) {
     private companion object {
         const val LOOK = "look"
         const val CLOCKWISE = "white_clockwise"
+        const val TOP = "top"
         const val WHITE = "white"
         const val BLACK = "black"
         const val LENGTH = "length"

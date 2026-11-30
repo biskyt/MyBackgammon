@@ -34,7 +34,7 @@ val NARROW = 600.dp
 @Composable
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val theme = BoardTheme.of(state.look)
+    val theme = BoardTheme.of(state.options.look)
     val colours = remember(theme) {
         darkColorScheme(primary = theme.accentText, secondaryContainer = theme.accent, onSecondaryContainer = theme.text)
     }
@@ -43,18 +43,16 @@ fun AppRoot(vm: GameViewModel) {
             val window =
                 with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { DpSize(it.width.toDp(), it.height.toDp()) } }
             val match = state.match
-            val statsFor = state.statsFor
+            val statsUpsideDown = state.statsUpsideDown
             when {
                 window.width < NARROW && window.height > window.width -> TurnPhoneScreen()
-                statsFor != null -> StatsScreen(state.stats, match, statsFor, vm::clearStats, vm::closeStats)
+                statsUpsideDown != null -> StatsScreen(state.stats, match, statsUpsideDown, vm::clearStats, vm::closeStats)
                 state.settingUp || match == null -> NewMatchScreen(
                     lastWhite = vm.lastWhite,
                     lastBlack = vm.lastBlack,
                     lastLength = vm.lastLength,
-                    look = state.look,
-                    onLook = vm::setLook,
-                    clockwise = state.whiteClockwise,
-                    onClockwise = vm::setWhiteClockwise,
+                    options = state.options,
+                    onOptions = vm::setOptions,
                     onStart = vm::newMatch,
                     onBack = if (match != null) vm::cancelSetUp else null,
                 )

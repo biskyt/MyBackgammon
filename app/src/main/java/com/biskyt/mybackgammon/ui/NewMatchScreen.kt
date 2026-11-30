@@ -35,26 +35,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Totals
-import com.biskyt.mybackgammon.ui.game.DirectionChoice
-import com.biskyt.mybackgammon.ui.game.LookChoice
+import com.biskyt.mybackgammon.data.BoardOptions
+import com.biskyt.mybackgammon.ui.game.BoardChoices
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
-import com.biskyt.mybackgammon.ui.theme.Look
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
 
 /** The match lengths on offer. 0 is unlimited play. */
 val MATCH_LENGTHS = listOf(1, 3, 5, 7, 9, 11, 0)
 
-/** The players' names, the match length and the look. [onBack] is null when there is no match to go back to. */
+/** The players' names, the match length and the board options. [onBack] is null when there is no match to go back to. */
 @Composable
 fun NewMatchScreen(
     lastWhite: String?,
     lastBlack: String?,
     lastLength: Int,
-    look: Look,
-    onLook: (Look) -> Unit,
-    clockwise: Boolean,
-    onClockwise: (Boolean) -> Unit,
+    options: BoardOptions,
+    onOptions: (BoardOptions) -> Unit,
     onStart: (white: String, black: String, length: Int) -> Unit,
     onBack: (() -> Unit)?,
 ) {
@@ -92,10 +89,7 @@ fun NewMatchScreen(
                     )
                 }
             }
-            Label(stringResource(R.string.menu_look))
-            LookChoice(look, onLook)
-            Label(stringResource(R.string.direction_title))
-            DirectionChoice(clockwise, onClockwise)
+            BoardChoices(options, onOptions) { Label(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val whiteName = white.trim().ifEmpty { defaultWhite }
                 val blackName = black.trim().ifEmpty { defaultBlack }
