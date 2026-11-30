@@ -1,0 +1,85 @@
+package com.biskyt.mybackgammon.ui.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.biskyt.mybackgammon.R
+import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.ui.theme.Fonts
+import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import com.biskyt.mybackgammon.ui.theme.Look
+import com.biskyt.mybackgammon.ui.theme.accentButtonColors
+
+/** The game's menu: the look, and a new match (after a question). It faces the player who opened it. */
+@Composable
+fun GameMenu(facing: Side, look: Look, onLook: (Look) -> Unit, onNewMatch: () -> Unit, onClose: () -> Unit) {
+    val theme = LocalBoardTheme.current
+    var asking by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier
+                .rotate(facing.facing)
+                .widthIn(max = 420.dp)
+                .background(theme.panel.start, RoundedCornerShape(16.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (asking) {
+                Text(stringResource(R.string.menu_new_match_question), fontFamily = Fonts.sans, fontSize = 18.sp, color = theme.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = { asking = false }) { Text(stringResource(R.string.menu_keep_playing)) }
+                    Button(
+                        onClick = onNewMatch,
+                        colors = accentButtonColors()
+                    ) {
+                        Text(stringResource(R.string.button_new_match))
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.menu_look), fontFamily = Fonts.serif, fontSize = 24.sp, color = theme.text)
+                LookChoice(look, onLook)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.menu_close)) }
+                    Button(onClick = {
+                        asking = true
+                    }, colors = accentButtonColors()) {
+                        Text(stringResource(R.string.button_new_match))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The two looks, as chips. */
+@Composable
+fun LookChoice(look: Look, onLook: (Look) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Look.entries.forEach { option ->
+            FilterChip(
+                selected = option == look,
+                onClick = { onLook(option) },
+                label = { Text(stringResource(if (option == Look.CLASSIC) R.string.look_classic else R.string.look_navy)) },
+            )
+        }
+    }
+}

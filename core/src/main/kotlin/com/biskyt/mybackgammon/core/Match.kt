@@ -1,0 +1,301 @@
+package com.biskyt.mybackgammon.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** How a game was won. A gammon scores twice the cube and a backgammon three times. */
+@Serializable
+enum class WinKind(val multiplier: Int) {
+    SINGLE(1),
+    GAMMON(2),
+    BACKGAMMON(3),
+}
+
+/** The end of a game. [dropped] is true when the loser refused a double: the winner then scores the cube as it was. */
+@Serializable
+data class GameResult(val winner: Side, val kind: WinKind, val cube: Int, val dropped: Boolean = false) {
+    val points: Int get() = if (dropped) cube else kind.multiplier * cube
+}
+
+/** The doubling cube. [owner] is null while the cube is in the middle: then either player can double. */
+@Serializable
+data class Cube(val value: Int = 1, val owner: Side? = null)
+
+/** Where a game is in its turn. */
+@Serializable
+sealed class Phase {
+    /** The player whose turn it is rolls, or doubles first. */
+    @Serializable
+    @SerialName("roll")
+    data object ToRoll : Phase()
+
+    /** The player whose turn it is offered a double. The other player takes it or drops it. */
+    @Serializable
+    @SerialName("double")
+    data object DoubleOffered : Phase()
+
+    /** The player whose turn it is moves with [dice]. [made] are the moves made since [start]; Undo takes them back. */
+    @Serializable
+    @SerialName("move")
+    data class Moving(val dice: List<Int>, val start: Board, val made: List<Move> = emptyList()) : Phase() {
+        /** The dice to play: the two dice, or four of the same for a double. */
+        val faces: List<Int> get() = Rules.diceToPlay(dice)
+    }
+
+    /** The game ended. */
+    @Serializable
+    @SerialName("over")
+    data class Over(val result: GameResult) : Phase()
+}
+
+/** One game. [turn] is the player to roll, double or move. No one can double in the [crawford] game. */
+@Serializable
+data class Game(
+    val board: Board,
+    val turn: Side,
+    val phase: Phase,
+    val cube: Cube = Cube(),
+    val crawford: Boolean = false,
+    val stats: Stats = Stats(),
+)
+
+/** A finished game, kept in the match. */
+@Serializable
+data class GameRecord(val result: GameResult, val stats: Stats, val crawford: Boolean = false)
+
+/** A match between two named players, to [length] points. A length of 0 is unlimited (money play: no Crawford game). */
+@Serializable
+data class MatchState(
+    val white: String,
+    val black: String,
+    val length: Int,
+    val game: Game,
+    val history: List<GameRecord> = emptyList(),
+) {
+    fun name(side: Side): String = if (side == Side.WHITE) white else black
+
+    fun score(side: Side): Int = history.filter { it.result.winner == side }.sumOf { it.result.points }
+
+    /** The match winner, when one player has reached the match length. */
+    val winner: Side? get() = if (length == 0) null else Side.entries.firstOrNull { score(it) >= length }
+
+    /** The number of the game in play, or of the game that just ended. */
+    val gameNumber: Int get() = history.size + if (game.phase is Phase.Over) 0 else 1
+
+    /** The stats of the whole match: the finished games and the game in play. */
+    val stats: Stats get() = history.fold(if (game.phase is Phase.Over) Stats() else game.stats) { sum, g -> sum + g.stats }
+}
+
+/** What a player can do with the buttons in their panel. */
+enum class Action { ROLL, DOUBLE, TAKE, DROP, UNDO, END_TURN, NEXT_GAME }
+
+/** The match's moves. Each function takes a state and gives the next one; a move that is not allowed throws. */
+object Matches {
+    private const val MAX_CUBE = 64
+
+    /** A new match. The first game starts with the opening roll: see [openingGame]. */
+    fun start(white: String, black: String, length: Int, dice: DiceRoller): MatchState =
+        MatchState(white, black, length, openingGame(crawford = false, dice))
+
+    /**
+     * A new game. Each player rolls one die, again on a tie. The player with the higher die moves first, with both
+     * dice as their roll.
+     */
+    fun openingGame(crawford: Boolean, dice: DiceRoller): Game {
+        var white: Int
+        var black: Int
+        do {
+            white = dice.roll()
+            black = dice.roll()
+        } while (white == black)
+        val first = if (white > black) Side.WHITE else Side.BLACK
+        val roll = if (first == Side.WHITE) listOf(white, black) else listOf(black, white)
+        return Game(
+            board = Board.START,
+            turn = first,
+            phase = Phase.Moving(roll, Board.START),
+            crawford = crawford,
+            stats = Stats().with(first) { it.rolled(roll).copy(turns = 1) },
+        )
+    }
+
+    /**
+     * What [side] can do now. Undo and End turn are listed only when they do something. Next game is open to both
+     * players, until the match has a winner.
+     */
+    fun actions(state: MatchState, side: Side): Set<Action> {
+        val game = state.game
+        val mine = game.turn == side
+        return when (val phase = game.phase) {
+            Phase.ToRoll -> if (mine) setOfNotNull(Action.ROLL, Action.DOUBLE.takeIf { canDouble(state) }) else emptySet()
+            Phase.DoubleOffered -> if (mine) emptySet() else setOf(Action.TAKE, Action.DROP)
+            is Phase.Moving -> if (mine) {
+                setOfNotNull(Action.UNDO.takeIf { phase.made.isNotEmpty() }, Action.END_TURN.takeIf { canEndTurn(state) })
+            } else {
+                emptySet()
+            }
+            is Phase.Over -> if (state.winner == null) setOf(Action.NEXT_GAME) else emptySet()
+        }
+    }
+
+    /** True when some player can take [action] now. */
+    fun isOpen(state: MatchState, action: Action): Boolean = Side.entries.any { action in actions(state, it) }
+
+    /** The state after [action]. The action must be open: see [isOpen]. */
+    fun perform(state: MatchState, action: Action, dice: DiceRoller): MatchState = when (action) {
+        Action.ROLL -> roll(state, dice)
+        Action.DOUBLE -> double(state)
+        Action.TAKE -> take(state)
+        Action.DROP -> drop(state)
+        Action.UNDO -> undo(state)
+        Action.END_TURN -> endTurn(state)
+        Action.NEXT_GAME -> nextGame(state, dice)
+    }
+
+    /** True when the player to move has no legal move with this roll. */
+    fun hasNoMove(state: MatchState): Boolean = turn(state)?.noMove == true
+
+    /** True when a checker at [from] (board numbers, see [Side]) can move now. */
+    fun canMoveFrom(state: MatchState, from: Int): Boolean = nextMoves(state).any { it.from == from }
+
+    /**
+     * The move from [from] to [to], or null when there is none. When two dice can make it (a bear-off with a higher
+     * die), it uses the lower die, so the higher one stays free.
+     */
+    fun moveFor(state: MatchState, from: Int, to: Int): Move? =
+        nextMoves(state).filter { it.from == from && it.to == to }.minByOrNull { it.die }
+
+    /** True when the player whose turn it is can offer a double now. */
+    fun canDouble(state: MatchState): Boolean {
+        val game = state.game
+        return game.phase == Phase.ToRoll &&
+            !game.crawford &&
+            game.cube.value < MAX_CUBE &&
+            (game.cube.owner == null || game.cube.owner == game.turn)
+    }
+
+    fun roll(state: MatchState, dice: DiceRoller): MatchState {
+        val game = state.game
+        require(game.phase == Phase.ToRoll) { "Not the time to roll" }
+        val roll = listOf(dice.roll(), dice.roll())
+        val stats = game.stats.with(game.turn) { it.rolled(roll).copy(turns = it.turns + 1) }
+        return state.copy(game = game.copy(phase = Phase.Moving(roll, game.board), stats = stats))
+    }
+
+    fun double(state: MatchState): MatchState {
+        require(canDouble(state)) { "Cannot double now" }
+        return state.copy(game = state.game.copy(phase = Phase.DoubleOffered))
+    }
+
+    /** The other player takes the double: the cube doubles and is theirs. The doubler then rolls. */
+    fun take(state: MatchState): MatchState {
+        val game = state.game
+        require(game.phase == Phase.DoubleOffered) { "No double to take" }
+        val cube = Cube(game.cube.value * 2, game.turn.other)
+        return state.copy(game = game.copy(phase = Phase.ToRoll, cube = cube))
+    }
+
+    /** The other player drops the double: the doubler wins the cube's value as it was. */
+    fun drop(state: MatchState): MatchState {
+        val game = state.game
+        require(game.phase == Phase.DoubleOffered) { "No double to drop" }
+        return finish(state, game, GameResult(game.turn, WinKind.SINGLE, game.cube.value, dropped = true))
+    }
+
+    /** The legal moves of the roll in play, or null when no one is moving. */
+    fun turn(state: MatchState): Turn? {
+        val moving = state.game.phase as? Phase.Moving ?: return null
+        return TurnCache.turn(moving.start, state.game.turn, moving.dice)
+    }
+
+    /** The moves the player can make next. */
+    fun nextMoves(state: MatchState): List<Move> {
+        val moving = state.game.phase as? Phase.Moving ?: return emptyList()
+        return turn(state)?.nextMoves(moving.made).orEmpty()
+    }
+
+    /** True when the player has made a whole legal play (or has no legal move), so they can end their turn. */
+    fun canEndTurn(state: MatchState): Boolean {
+        val moving = state.game.phase as? Phase.Moving ?: return false
+        return turn(state)?.isComplete(moving.made) == true
+    }
+
+    /** Makes [move]. When it bears off the last checker, the game ends. */
+    fun move(state: MatchState, move: Move): MatchState {
+        val game = state.game
+        val moving = game.phase as? Phase.Moving ?: error("Not the time to move")
+        require(move in nextMoves(state)) { "Not a legal move: $move" }
+        val board = game.board.apply(game.turn, move)
+        val made = moving.made + move
+        if (board.off(game.turn) == Board.CHECKERS) {
+            val ended = game.copy(board = board, stats = withHits(game, made))
+            return finish(state, ended, GameResult(game.turn, winKind(board, game.turn), game.cube.value))
+        }
+        return state.copy(game = game.copy(board = board, phase = moving.copy(made = made)))
+    }
+
+    /** Takes back the last move of this turn. */
+    fun undo(state: MatchState): MatchState {
+        val game = state.game
+        val moving = game.phase as? Phase.Moving ?: error("Not the time to undo")
+        require(moving.made.isNotEmpty()) { "Nothing to undo" }
+        val made = moving.made.dropLast(1)
+        val board = made.fold(moving.start) { b, m -> b.apply(game.turn, m) }
+        return state.copy(game = game.copy(board = board, phase = moving.copy(made = made)))
+    }
+
+    /** Ends the turn: the other player rolls next. */
+    fun endTurn(state: MatchState): MatchState {
+        val game = state.game
+        val moving = game.phase as? Phase.Moving ?: error("Not the time to end the turn")
+        require(canEndTurn(state)) { "The play is not complete" }
+        return state.copy(game = game.copy(turn = game.turn.other, phase = Phase.ToRoll, stats = withHits(game, moving.made)))
+    }
+
+    /** The next game of the match. The game after a player first reaches one point from the match length is Crawford. */
+    fun nextGame(state: MatchState, dice: DiceRoller): MatchState {
+        require(state.game.phase is Phase.Over && state.winner == null) { "The game or the match is not over" }
+        val crawfordUsed = state.history.any { it.crawford }
+        val crawford = state.length > 0 && !crawfordUsed && Side.entries.any { state.score(it) == state.length - 1 }
+        return state.copy(game = openingGame(crawford, dice))
+    }
+
+    /** A single win, a gammon (the loser bore off none), or a backgammon (also with one on the bar or in the winner's home). */
+    fun winKind(board: Board, winner: Side): WinKind {
+        val loser = winner.other
+        return when {
+            board.off(loser) > 0 -> WinKind.SINGLE
+            board.bar(loser) > 0 || (1..Board.POINTS).any { winner.isHome(it) && board.count(loser, it) > 0 } -> WinKind.BACKGAMMON
+            else -> WinKind.GAMMON
+        }
+    }
+
+    private fun withHits(game: Game, made: List<Move>): Stats = game.stats.with(game.turn) {
+        it.copy(
+            hits =
+            it.hits + made.count { m -> m.hit }
+        )
+    }
+
+    private fun finish(state: MatchState, game: Game, result: GameResult): MatchState = state.copy(
+        game = game.copy(phase = Phase.Over(result)),
+        history = state.history + GameRecord(result, game.stats, game.crawford),
+    )
+}
+
+/** Keeps the [Turn] of the last roll, as each tap and each panel asks for it again. */
+private object TurnCache {
+    private var key: Triple<Board, Side, List<Int>>? = null
+    private var value: Turn? = null
+
+    @Synchronized
+    fun turn(board: Board, side: Side, dice: List<Int>): Turn {
+        val k = Triple(board, side, dice)
+        val cached = value
+        if (k == key && cached != null) return cached
+        return Turn(board, side, dice).also {
+            value = it
+            key = k
+        }
+    }
+}

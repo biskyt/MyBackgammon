@@ -1,0 +1,258 @@
+package com.biskyt.mybackgammon.ui.game
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.biskyt.mybackgammon.R
+import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.ui.theme.BoardTheme
+import com.biskyt.mybackgammon.ui.theme.Fonts
+import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+
+/** A button in a player's panel. The [primary] one has the accent colour. */
+data class PanelButton(val label: String, val primary: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/** What one player's panel shows. [lead] is how far ahead or behind they are in pips. */
+data class PanelInfo(
+    val side: Side,
+    val name: String,
+    val status: String,
+    val statusAccent: Boolean,
+    val pips: Int,
+    val lead: String,
+    val leadAccent: Boolean,
+    val opponentName: String,
+    val opponentPips: Int,
+    val scoreLabel: String,
+    val score: Int,
+    val gameLine: String,
+    val buttons: List<PanelButton>,
+)
+
+/** The sizes of a panel: [compact] is for a short screen, as on a folded phone held sideways. */
+class PanelSizes(compact: Boolean) {
+    val height: Dp = if (compact) 64.dp else 118.dp
+    val padH: Dp = if (compact) 14.dp else 24.dp
+    val gap: Dp = if (compact) 16.dp else 24.dp
+    val chip: Dp = if (compact) 26.dp else 38.dp
+    val name: TextUnit = if (compact) 19.sp else 26.sp
+    val status: TextUnit = if (compact) 13.sp else 15.sp
+    val label: TextUnit = if (compact) 10.sp else 12.sp
+    val pips: TextUnit = if (compact) 28.sp else 44.sp
+    val opponentPips: TextUnit = if (compact) 19.sp else 28.sp
+    val small: TextUnit = if (compact) 12.sp else 14.sp
+    val button: Dp = if (compact) 40.dp else 48.dp
+    val showSmallLines: Boolean = !compact
+    val statusLines: Int = if (compact) 1 else 2
+}
+
+/**
+ * One player's panel: name and status, their own pips left (large), the opponent's pips left (smaller and lighter),
+ * the match score, and the buttons for what they can do now. The top panel is turned to face the player across the
+ * table.
+ */
+@Composable
+fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier: Modifier = Modifier) {
+    val theme = LocalBoardTheme.current
+    val shape = RoundedCornerShape(16.dp)
+    val active = info.buttons.any { it.enabled }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(sizes.height)
+            .shadow(10.dp, shape)
+            .clip(shape)
+            .background(theme.panel.vertical())
+            .border(if (active) 2.dp else 1.dp, if (active) theme.accent else Color.White.copy(alpha = 0.06f), shape)
+            .padding(horizontal = sizes.padH),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(sizes.gap),
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip(info.side, sizes.chip, theme)
+            Column {
+                Text(
+                    info.name,
+                    fontFamily = Fonts.serif,
+                    fontSize = sizes.name,
+                    color = theme.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    info.status,
+                    fontFamily = Fonts.sans,
+                    fontWeight = if (info.statusAccent) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = sizes.status,
+                    color = if (info.statusAccent) theme.accentText else theme.muted,
+                    maxLines = sizes.statusLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sizes.gap / 2)) {
+            Figure(
+                label = stringResource(R.string.pips_left),
+                value = "${info.pips}",
+                line = info.lead.takeIf { sizes.showSmallLines },
+                lineAccent = info.leadAccent,
+                valueSize = sizes.pips,
+                sizes = sizes,
+                modifier = Modifier.widthIn(min = if (sizes.showSmallLines) 92.dp else 72.dp),
+            )
+            Box(Modifier.width(1.dp).height(sizes.height * 0.55f).background(Color.White.copy(alpha = 0.12f)))
+            Figure(
+                label = info.opponentName.uppercase(),
+                value = "${info.opponentPips}",
+                line = stringResource(R.string.opponent_pips).takeIf { sizes.showSmallLines },
+                lineAccent = false,
+                valueSize = sizes.opponentPips,
+                valueColour = theme.opponentPips,
+                sizes = sizes,
+                modifier = Modifier.widthIn(min = 64.dp, max = 120.dp),
+            )
+        }
+        Figure(
+            label = info.scoreLabel,
+            value = "${info.score}",
+            line = info.gameLine.takeIf { sizes.showSmallLines },
+            lineAccent = false,
+            valueSize = sizes.pips,
+            sizes = sizes,
+            modifier = Modifier.widthIn(min = if (sizes.showSmallLines) 88.dp else 64.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton(sizes.button, theme, onMenu)
+            info.buttons.forEach { PanelActionButton(it, sizes, theme) }
+        }
+    }
+}
+
+@Composable
+private fun Figure(
+    label: String,
+    value: String,
+    line: String?,
+    lineAccent: Boolean,
+    valueSize: TextUnit,
+    sizes: PanelSizes,
+    modifier: Modifier = Modifier,
+    valueColour: Color = LocalBoardTheme.current.text,
+) {
+    val theme = LocalBoardTheme.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            label,
+            fontFamily = Fonts.sans,
+            fontWeight = FontWeight.Bold,
+            fontSize = sizes.label,
+            letterSpacing = 1.2.sp,
+            color = theme.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(value, fontFamily = Fonts.serif, fontSize = valueSize, lineHeight = valueSize, color = valueColour)
+        if (line != null) {
+            Text(
+                line,
+                fontFamily = Fonts.sans,
+                fontWeight = if (lineAccent) FontWeight.SemiBold else FontWeight.Normal,
+                fontSize = sizes.small,
+                color = if (lineAccent) theme.accentText else theme.muted,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** A checker of [side]'s colour, to show which colour the player has. */
+@Composable
+private fun Chip(side: Side, size: Dp, theme: BoardTheme) {
+    Canvas(Modifier.size(size)) { drawChecker(center, this.size.minDimension / 2, theme.checker(side), theme) }
+}
+
+@Composable
+private fun MenuButton(size: Dp, theme: BoardTheme, onClick: () -> Unit) {
+    val label = stringResource(R.string.menu)
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(theme.button.vertical())
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Three bars of different heights: the menu holds the look and a new match (and later, the stats).
+        Canvas(Modifier.size(size * 0.46f)) {
+            val stroke = 2.dp.toPx()
+            val w = this.size.width
+            val h = this.size.height
+            listOf(0.15f to 0.55f, 0.5f to 0f, 0.85f to 0.3f).forEach { (x, top) ->
+                drawLine(SolidColor(theme.text), Offset(w * x, h), Offset(w * x, h * top), stroke, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelActionButton(button: PanelButton, sizes: PanelSizes, theme: BoardTheme) {
+    val shape = RoundedCornerShape(12.dp)
+    val fill = if (button.primary) theme.accentButton else theme.button
+    Box(
+        Modifier
+            .heightIn(min = sizes.button)
+            .alpha(if (button.enabled) 1f else 0.4f)
+            .shadow(if (button.primary) 4.dp else 1.dp, shape)
+            .clip(shape)
+            .background(fill.vertical())
+            .border(1.dp, if (button.primary) theme.accentButtonEdge else Color.White.copy(alpha = 0.08f), shape)
+            .clickable(enabled = button.enabled, role = Role.Button, onClick = button.onClick)
+            .padding(horizontal = if (button.primary) 24.dp else 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            button.label,
+            fontFamily = Fonts.sans,
+            fontWeight = if (button.primary) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 17.sp,
+            color = if (button.primary) Color.White else theme.text,
+        )
+    }
+}
