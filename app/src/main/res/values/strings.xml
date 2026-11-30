@@ -52,8 +52,11 @@
     <!-- The menu -->
     <string name="menu_look">Look</string>
     <string name="direction_title">White plays</string>
-    <string name="direction_anticlockwise">Anticlockwise (home bottom right)</string>
-    <string name="direction_clockwise">Clockwise (home bottom left)</string>
+    <string name="direction_anticlockwise">Anticlockwise</string>
+    <string name="direction_clockwise">Clockwise</string>
+    <string name="seats_title">At the bottom</string>
+    <string name="seat_white">White</string>
+    <string name="seat_black">Black</string>
     <string name="menu_close">Close</string>
     <string name="menu_new_match_question">Start a new match? The match in play ends.</string>
     <string name="menu_keep_playing">Keep playing</string>

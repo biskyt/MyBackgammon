@@ -28,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,10 +37,9 @@ import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.PlayerTotals
-import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.core.Totals
-import com.biskyt.mybackgammon.ui.game.facing
+import com.biskyt.mybackgammon.ui.game.upsideDown
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
@@ -51,11 +49,11 @@ import java.util.Locale
 private enum class StatsView { MATCH, PAIR, ALL }
 
 /**
- * The stats: this match, these two players' totals, or every player's totals. It faces the player who opened it, and
- * holds Clear stats (after a question).
+ * The stats: this match, these two players' totals, or every player's totals, and Clear stats (after a question).
+ * [upsideDown] turns it to face the player at the top, when they opened it.
  */
 @Composable
-fun StatsScreen(book: StatsBook, match: MatchState?, facing: Side, onClear: () -> Unit, onClose: () -> Unit) {
+fun StatsScreen(book: StatsBook, match: MatchState?, upsideDown: Boolean, onClear: () -> Unit, onClose: () -> Unit) {
     val theme = LocalBoardTheme.current
     var view by rememberSaveable { mutableStateOf(if (match != null) StatsView.MATCH else StatsView.ALL) }
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -71,7 +69,7 @@ fun StatsScreen(book: StatsBook, match: MatchState?, facing: Side, onClear: () -
         view == StatsView.ALL || match == null -> Totals.byPlayer(counted)
         else -> Totals.forPair(counted, match.white, match.black)
     }
-    Box(Modifier.fillMaxSize().background(theme.screen).safeDrawingPadding().rotate(facing.facing)) {
+    Box(Modifier.fillMaxSize().background(theme.screen).safeDrawingPadding().upsideDown(upsideDown)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -108,7 +106,7 @@ fun StatsScreen(book: StatsBook, match: MatchState?, facing: Side, onClear: () -
                 }, colors = accentButtonColors()) { Text(stringResource(R.string.stats_clear)) }
             },
             dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.stats_keep)) } },
-            modifier = Modifier.rotate(facing.facing),
+            modifier = Modifier.upsideDown(upsideDown),
         )
     }
 }

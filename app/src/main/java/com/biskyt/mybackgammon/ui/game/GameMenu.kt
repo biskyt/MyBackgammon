@@ -17,29 +17,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 import com.biskyt.mybackgammon.ui.theme.Look
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
 
 /**
- * The game's menu: the look, the way White plays, the stats, and a new match (after a question). It faces the player
- * who opened it.
+ * The game's menu: the board options, the stats, and a new match (after a question). [upsideDown] turns it to face the
+ * player at the top.
  */
 @Composable
 fun GameMenu(
-    facing: Side,
-    look: Look,
-    clockwise: Boolean,
-    onLook: (Look) -> Unit,
-    onClockwise: (Boolean) -> Unit,
+    upsideDown: Boolean,
+    options: BoardOptions,
+    onOptions: (BoardOptions) -> Unit,
     onStats: () -> Unit,
     onNewMatch: () -> Unit,
     onClose: () -> Unit,
@@ -49,7 +47,7 @@ fun GameMenu(
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier
-                .rotate(facing.facing)
+                .upsideDown(upsideDown)
                 .widthIn(max = 420.dp)
                 .background(theme.panel.start, RoundedCornerShape(16.dp))
                 .padding(24.dp),
@@ -67,10 +65,7 @@ fun GameMenu(
                     }
                 }
             } else {
-                Text(stringResource(R.string.menu_look), fontFamily = Fonts.serif, fontSize = 24.sp, color = theme.text)
-                LookChoice(look, onLook)
-                Text(stringResource(R.string.direction_title), fontFamily = Fonts.serif, fontSize = 24.sp, color = theme.text)
-                DirectionChoice(clockwise, onClockwise)
+                BoardChoices(options, onOptions) { Text(it, fontFamily = Fonts.serif, fontSize = 22.sp, color = theme.text) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(onClick = onClose) { Text(stringResource(R.string.menu_close)) }
                     TextButton(onClick = onStats) { Text(stringResource(R.string.stats_title)) }
@@ -95,14 +90,23 @@ private fun <T> ChipChoice(options: List<T>, selected: T, label: @Composable (T)
     }
 }
 
-/** The two looks, as chips. */
+/**
+ * The board options, each as a heading ([heading] draws it) and a row of chips: the look, the way White plays, and
+ * who sits at the bottom.
+ */
 @Composable
-fun LookChoice(look: Look, onLook: (Look) -> Unit) = ChipChoice(Look.entries, look, { option ->
-    stringResource(if (option == Look.CLASSIC) R.string.look_classic else R.string.look_navy)
-}, onLook)
-
-/** Which way White plays: anticlockwise (home at the bottom right) or clockwise (home at the bottom left). */
-@Composable
-fun DirectionChoice(clockwise: Boolean, onClockwise: (Boolean) -> Unit) = ChipChoice(listOf(false, true), clockwise, { option ->
-    stringResource(if (option) R.string.direction_clockwise else R.string.direction_anticlockwise)
-}, onClockwise)
+fun BoardChoices(options: BoardOptions, onOptions: (BoardOptions) -> Unit, heading: @Composable (String) -> Unit) {
+    heading(stringResource(R.string.menu_look))
+    ChipChoice(Look.entries, options.look, { option ->
+        stringResource(if (option == Look.CLASSIC) R.string.look_classic else R.string.look_navy)
+    }) { onOptions(options.copy(look = it)) }
+    heading(stringResource(R.string.direction_title))
+    ChipChoice(listOf(false, true), options.whiteClockwise, { option ->
+        stringResource(if (option) R.string.direction_clockwise else R.string.direction_anticlockwise)
+    }) { onOptions(options.copy(whiteClockwise = it)) }
+    heading(stringResource(R.string.seats_title))
+    // The chips name the player at the bottom.
+    ChipChoice(Side.entries, options.top.other, { side ->
+        stringResource(if (side == Side.WHITE) R.string.seat_white else R.string.seat_black)
+    }) { onOptions(options.copy(top = it.other)) }
+}

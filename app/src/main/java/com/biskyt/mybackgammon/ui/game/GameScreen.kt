@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -34,12 +33,16 @@ import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 fun panelTag(side: Side) = "panel-${side.name.lowercase()}"
 
 /**
- * The game, face to face: Black's panel at the top (turned to face them), the board, and White's panel at the bottom.
+ * The game, face to face: the top player's panel (turned to face them), the board, and the bottom player's panel.
+ * Black sits at the top unless the options put White there.
  */
 @Composable
 fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
     val theme = LocalBoardTheme.current
-    var menuFrom by remember { mutableStateOf<Side?>(null) }
+    // The menu faces the player who opened it, as it was then: true for the player at the top. A change of seats in
+    // the open menu does not turn it away from them.
+    var menuUpsideDown by remember { mutableStateOf<Boolean?>(null) }
+    val top = state.options.top
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -53,47 +56,50 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 14.dp),
         ) {
             PlayerPanel(
-                panelInfo(vm, match, Side.BLACK),
+                panelInfo(vm, match, top, upsideDown = true),
                 sizes,
-                onMenu = { menuFrom = Side.BLACK },
-                modifier = Modifier.rotate(180f).testTag(panelTag(Side.BLACK)),
+                onMenu = { menuUpsideDown = true },
+                modifier = Modifier.upsideDown(true).testTag(panelTag(top)),
             )
             BoardView(
                 game = match.game,
                 picked = state.picked,
                 games = match.history.size,
-                clockwise = state.whiteClockwise,
+                // The game number goes up only when the next game starts: the last bear-off still flies.
+                gameKey = match.id to match.gameNumber,
+                bottom = top.other,
+                clockwise = state.options.whiteClockwise,
                 canUndo = state.undo.isNotEmpty(),
                 onTap = vm::tap,
                 onDragStart = vm::dragStart,
                 onDrop = vm::endDrag,
                 onUndo = vm::undo,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                // The board is drawn with White at the bottom. With White at the top, it is turned round, and every
+                // text on it still faces its player.
+                modifier = Modifier.weight(1f).fillMaxWidth().upsideDown(top == Side.WHITE),
             )
             PlayerPanel(
-                panelInfo(vm, match, Side.WHITE),
+                panelInfo(vm, match, top.other, upsideDown = false),
                 sizes,
-                onMenu = { menuFrom = Side.WHITE },
-                modifier = Modifier.testTag(panelTag(Side.WHITE)),
+                onMenu = { menuUpsideDown = false },
+                modifier = Modifier.testTag(panelTag(top.other)),
             )
         }
     }
-    menuFrom?.let { side ->
+    menuUpsideDown?.let { upsideDown ->
         GameMenu(
-            facing = side,
-            look = state.look,
-            clockwise = state.whiteClockwise,
-            onClockwise = vm::setWhiteClockwise,
-            onLook = vm::setLook,
+            upsideDown = upsideDown,
+            options = state.options,
+            onOptions = vm::setOptions,
             onStats = {
-                menuFrom = null
-                vm.showStats(side)
+                menuUpsideDown = null
+                vm.showStats(upsideDown)
             },
             onNewMatch = {
-                menuFrom = null
+                menuUpsideDown = null
                 vm.showSetUp()
             },
-            onClose = { menuFrom = null },
+            onClose = { menuUpsideDown = null },
         )
     }
 }
@@ -102,7 +108,7 @@ private val COMPACT_BELOW = 480.dp
 
 /** What [side]'s panel shows now: its status, figures and the buttons for what that player can do. */
 @Composable
-private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side): PanelInfo {
+private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDown: Boolean): PanelInfo {
     val context = LocalContext.current
     val game = match.game
     val phase = game.phase
@@ -136,7 +142,7 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side): PanelIn
             (if (myTurn) context.getString(text, phase.dice[0], phase.dice[1]) else waiting) to emptyList()
         }
         is Phase.Over -> resultText(context, match, phase, side) to listOf(
-            PanelButton(context.getString(R.string.stats_title)) { vm.showStats(side) },
+            PanelButton(context.getString(R.string.stats_title)) { vm.showStats(upsideDown) },
             if (match.winner == null) {
                 button(Action.NEXT_GAME, R.string.button_next_game, primary = true)
             } else {

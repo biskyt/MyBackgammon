@@ -7,12 +7,11 @@ import com.biskyt.mybackgammon.core.DiceRoller
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
-import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
+import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
-import com.biskyt.mybackgammon.ui.theme.Look
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -26,18 +25,17 @@ import kotlinx.coroutines.launch
 
 /**
  * What the screens show. [picked] is the checker the player picked up. [settingUp] shows the New match screen.
- * [statsFor] shows the Stats screen, turned to face that player. [undo] holds the match before each play since the last
- * roll, newest last. [whiteClockwise] mirrors the board: White's home is then bottom left.
+ * [statsUpsideDown] shows the Stats screen: turned round (true) for the player at the top, who opened it. [undo] holds the match before each play since the last
+ * roll, newest last. [options] are how the board looks and sits.
  */
 data class UiState(
     val match: MatchState?,
     val picked: Target? = null,
-    val look: Look = Look.CLASSIC,
     val settingUp: Boolean = match == null,
     val stats: StatsBook = StatsBook(),
-    val statsFor: Side? = null,
+    val statsUpsideDown: Boolean? = null,
     val undo: List<MatchState> = emptyList(),
-    val whiteClockwise: Boolean = false,
+    val options: BoardOptions = BoardOptions(),
 )
 
 /** The match in play, and what the players do to it. Each change is saved in the background. */
@@ -48,7 +46,7 @@ class GameViewModel(
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        UiState(store.load(), look = settings.look, stats = store.loadStats(), whiteClockwise = settings.whiteClockwise),
+        UiState(store.load(), options = settings.options, stats = store.loadStats()),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -90,10 +88,10 @@ class GameViewModel(
 
     fun cancelSetUp() = _state.update { if (it.match != null) it.copy(settingUp = false) else it }
 
-    /** Opens the Stats screen, turned to face [side]'s player. */
-    fun showStats(side: Side) = _state.update { it.copy(statsFor = side) }
+    /** Opens the Stats screen, turned round when [upsideDown], for the player at the top who asked. */
+    fun showStats(upsideDown: Boolean) = _state.update { it.copy(statsUpsideDown = upsideDown) }
 
-    fun closeStats() = _state.update { it.copy(statsFor = null) }
+    fun closeStats() = _state.update { it.copy(statsUpsideDown = null) }
 
     /** Clears every stat. The games of the match in play that finished already stay out of the stats. */
     fun clearStats() {
@@ -101,15 +99,10 @@ class GameViewModel(
         changed.trySend(Unit)
     }
 
-    fun setLook(look: Look) {
-        settings.look = look
-        _state.update { it.copy(look = look) }
-    }
-
-    /** Sets which way White plays: clockwise puts White's home at the bottom left. */
-    fun setWhiteClockwise(clockwise: Boolean) {
-        settings.whiteClockwise = clockwise
-        _state.update { it.copy(whiteClockwise = clockwise) }
+    /** Changes how the board looks and sits (the look, the way White plays, who is at the top), and keeps it. */
+    fun setOptions(options: BoardOptions) {
+        settings.options = options
+        _state.update { it.copy(options = options) }
     }
 
     /**
@@ -154,9 +147,11 @@ class GameViewModel(
     /** A drag starts on [target]: the checker there is picked up, if it can move. */
     fun dragStart(target: Target) = pick(target)
 
-    /** A drag ends on [target]: the picked checker moves there if it can, else it goes back. */
-    fun endDrag(target: Target?) {
-        if (target == null || !tryMove(target)) pick(null)
+    /** A drag ends on [target]: the picked checker moves there if it can, else it goes back. True when it moved. */
+    fun endDrag(target: Target?): Boolean {
+        val moved = target != null && tryMove(target)
+        if (!moved) pick(null)
+        return moved
     }
 
     /** Picks up the checker at [target] if it can move now; else puts down the one picked up. */

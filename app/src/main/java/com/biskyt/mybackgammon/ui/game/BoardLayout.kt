@@ -152,6 +152,13 @@ class BoardLayout(val width: Float, val height: Float, val clockwise: Boolean = 
         }
     }
 
+    /** The centre of [side]'s checker [index] of [count] at [target]: on a point, on the bar, or (a slab) in the tray. */
+    fun centre(target: Target, side: Side, index: Int, count: Int): Offset = when (target) {
+        is Target.Point -> checkerCentre(target.number, index, count)
+        Target.Bar -> barCentre(side, index)
+        Target.Off -> offSlab(side, index).center
+    }
+
     /** Where the dice go for [side]'s roll: the middle of the home field for White, of the outer field for Black. */
     fun diceCentre(side: Side): Offset = if (side == Side.WHITE) homeField.center else outerField.center
 

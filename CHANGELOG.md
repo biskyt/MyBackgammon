@@ -12,6 +12,8 @@
 - Undo, in the middle of the board, takes back moves until the next roll.
 - The dice tumble when you roll.
 - The checker you pick up has a gold ring that pulses.
+- Checkers fly to where they land, and a hit checker flies to the bar.
+- Choose which player sits at the bottom of the screen.
 - Choose which way White plays: anticlockwise or clockwise.
 - Choose the Classic look or Navy and turquoise.
 - The game works on foldable phones, open or closed and held sideways.
