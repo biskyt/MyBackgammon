@@ -34,7 +34,7 @@ sealed class Phase {
     @SerialName("double")
     data object DoubleOffered : Phase()
 
-    /** The player whose turn it is moves with [dice]. [made] are the moves made since [start]; Undo takes them back. */
+    /** The player whose turn it is moves with [dice]. [made] are the moves made since [start]. */
     @Serializable
     @SerialName("move")
     data class Moving(val dice: List<Int>, val start: Board, val made: List<Move> = emptyList()) : Phase() {
@@ -89,7 +89,7 @@ data class MatchState(
 }
 
 /** What a player can do with the buttons in their panel. */
-enum class Action { ROLL, DOUBLE, TAKE, DROP, UNDO, END_TURN, NEXT_GAME }
+enum class Action { ROLL, DOUBLE, TAKE, DROP, NEXT_GAME }
 
 /** The match's moves. Each function takes a state and gives the next one; a move that is not allowed throws. */
 object Matches {
@@ -122,8 +122,8 @@ object Matches {
     }
 
     /**
-     * What [side] can do now. Undo and End turn are listed only when they do something. Next game is open to both
-     * players, until the match has a winner.
+     * What [side] can do now with the buttons in their panel. Next game is open to both players, until the match has a
+     * winner.
      */
     fun actions(state: MatchState, side: Side): Set<Action> {
         val game = state.game
@@ -131,11 +131,8 @@ object Matches {
         return when (val phase = game.phase) {
             Phase.ToRoll -> if (mine) setOfNotNull(Action.ROLL, Action.DOUBLE.takeIf { canDouble(state) }) else emptySet()
             Phase.DoubleOffered -> if (mine) emptySet() else setOf(Action.TAKE, Action.DROP)
-            is Phase.Moving -> if (mine) {
-                setOfNotNull(Action.UNDO.takeIf { phase.made.isNotEmpty() }, Action.END_TURN.takeIf { canEndTurn(state) })
-            } else {
-                emptySet()
-            }
+            // Moves are made on the board. The turn ends by itself after the last one (see [play]).
+            is Phase.Moving -> emptySet()
             is Phase.Over -> if (state.winner == null) setOf(Action.NEXT_GAME) else emptySet()
         }
     }
@@ -149,8 +146,6 @@ object Matches {
         Action.DOUBLE -> double(state)
         Action.TAKE -> take(state)
         Action.DROP -> drop(state)
-        Action.UNDO -> undo(state)
-        Action.END_TURN -> endTurn(state)
         Action.NEXT_GAME -> nextGame(state, dice)
     }
 
@@ -159,13 +154,6 @@ object Matches {
 
     /** True when a checker at [from] (board numbers, see [Side]) can move now. */
     fun canMoveFrom(state: MatchState, from: Int): Boolean = nextMoves(state).any { it.from == from }
-
-    /**
-     * The move from [from] to [to], or null when there is none. When two dice can make it (a bear-off with a higher
-     * die), it uses the lower die, so the higher one stays free.
-     */
-    fun moveFor(state: MatchState, from: Int, to: Int): Move? =
-        nextMoves(state).filter { it.from == from && it.to == to }.minByOrNull { it.die }
 
     /** True when the player whose turn it is can offer a double now. */
     fun canDouble(state: MatchState): Boolean {
@@ -222,6 +210,42 @@ object Matches {
         return turn(state)?.isComplete(moving.made) == true
     }
 
+    /**
+     * Moves the checker at [from] to [to] with one or more legal moves (the fewest), as one tap does. Each move on the
+     * way is made, and a checker it lands on alone is hit. When the play is then whole, the turn ends. Null when the
+     * checker cannot get there.
+     */
+    fun play(state: MatchState, from: Int, to: Int): MatchState? {
+        val path = pathTo(state, from, to) ?: return null
+        val after = path.fold(state, ::move)
+        return if (canEndTurn(after)) endTurn(after) else after
+    }
+
+    /**
+     * The fewest legal moves that take the checker at [from] to [to], or null when there are none. Of two ways with as
+     * many moves, it takes the one with fewer hits (a player who wants the hit taps the point with the blot first),
+     * then the one with lower dice (a bear-off with a 3 keeps the 5 for the next checker).
+     */
+    fun pathTo(state: MatchState, from: Int, to: Int): List<Move>? {
+        val moving = state.game.phase as? Phase.Moving ?: return null
+        val turn = turn(state) ?: return null
+        // Each step is one more move of the same checker, from where the last step left it.
+        var level = listOf(from to emptyList<Move>())
+        while (level.isNotEmpty()) {
+            val found = mutableListOf<List<Move>>()
+            val next = mutableListOf<Pair<Int, List<Move>>>()
+            for ((where, path) in level) {
+                for (step in turn.nextMoves(moving.made + path).filter { it.from == where }) {
+                    if (step.to == to) found += path + step else next += step.to to path + step
+                }
+            }
+            // The fewest hits, then the lowest dice: a higher die left over goes further on the next move.
+            if (found.isNotEmpty()) return found.minWith(compareBy({ path -> path.count { it.hit } }, { path -> path.sumOf { it.die } }))
+            level = next
+        }
+        return null
+    }
+
     /** Makes [move]. When it bears off the last checker, the game ends. */
     fun move(state: MatchState, move: Move): MatchState {
         val game = state.game
@@ -233,16 +257,6 @@ object Matches {
             val ended = game.copy(board = board, stats = withHits(game, made))
             return finish(state, ended, GameResult(game.turn, winKind(board, game.turn), game.cube.value))
         }
-        return state.copy(game = game.copy(board = board, phase = moving.copy(made = made)))
-    }
-
-    /** Takes back the last move of this turn. */
-    fun undo(state: MatchState): MatchState {
-        val game = state.game
-        val moving = game.phase as? Phase.Moving ?: error("Not the time to undo")
-        require(moving.made.isNotEmpty()) { "Nothing to undo" }
-        val made = moving.made.dropLast(1)
-        val board = made.fold(moving.start) { b, m -> b.apply(game.turn, m) }
         return state.copy(game = game.copy(board = board, phase = moving.copy(made = made)))
     }
 

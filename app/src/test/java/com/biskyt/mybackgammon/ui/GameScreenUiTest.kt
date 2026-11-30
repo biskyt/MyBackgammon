@@ -8,11 +8,13 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
@@ -66,16 +68,41 @@ class GameScreenUiTest {
         tapPoint(5)
         compose.waitForIdle()
         assertEquals(2, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
-        compose.onNodeWithText("Done").performClick()
+        // The turn ended by itself: Black's panel offers the roll.
         compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))).performClick()
         compose.waitForIdle()
         assertEquals(listOf(6, 5), (vm.state.value.match!!.game.phase as Phase.Moving).dice)
     }
 
+    @Test
+    fun `undo in the middle takes back the last play`() {
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        tapPoint(13)
+        tapPoint(9) // both dice in one tap
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(Board.START, vm.state.value.match!!.game.board)
+    }
+
+    @Test
+    fun `taps follow the board when White plays clockwise`() {
+        vm.setWhiteClockwise(true)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        tapPoint(8)
+        tapPoint(5)
+        compose.waitForIdle()
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+    }
+
     /** Taps the middle of [point]'s column on the board. */
     private fun tapPoint(point: Int) {
         compose.onNodeWithTag(BOARD_TAG).performTouchInput {
-            val layout = BoardLayout(width.toFloat(), height.toFloat())
+            val layout = BoardLayout(width.toFloat(), height.toFloat(), vm.state.value.whiteClockwise)
             click(layout.column(point).center.let { Offset(it.x, it.y) })
         }
     }

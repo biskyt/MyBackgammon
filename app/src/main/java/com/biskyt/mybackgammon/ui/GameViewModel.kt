@@ -6,6 +6,7 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.DiceRoller
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
+import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.data.MatchStore
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +26,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What the screens show. [picked] is the checker the player picked up. [settingUp] shows the New match screen.
- * [statsFor] shows the Stats screen, turned to face that player.
+ * [statsFor] shows the Stats screen, turned to face that player. [undo] holds the match before each play since the last
+ * roll, newest last. [whiteClockwise] mirrors the board: White's home is then bottom left.
  */
 data class UiState(
     val match: MatchState?,
@@ -33,6 +36,8 @@ data class UiState(
     val settingUp: Boolean = match == null,
     val stats: StatsBook = StatsBook(),
     val statsFor: Side? = null,
+    val undo: List<MatchState> = emptyList(),
+    val whiteClockwise: Boolean = false,
 )
 
 /** The match in play, and what the players do to it. Each change is saved in the background. */
@@ -42,7 +47,9 @@ class GameViewModel(
     private val dice: DiceRoller,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(UiState(store.load(), look = settings.look, stats = store.loadStats()))
+    private val _state = MutableStateFlow(
+        UiState(store.load(), look = settings.look, stats = store.loadStats(), whiteClockwise = settings.whiteClockwise),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     // A note that the match changed. Each save writes the newest match, so notes that wait are merged into one.
@@ -53,6 +60,7 @@ class GameViewModel(
 
     init {
         viewModelScope.launch(io) { changed.consumeEach { saveNow() } }
+        _state.value.match?.let(::passIfNoMove)
     }
 
     /**
@@ -98,13 +106,39 @@ class GameViewModel(
         _state.update { it.copy(look = look) }
     }
 
+    /** Sets which way White plays: clockwise puts White's home at the bottom left. */
+    fun setWhiteClockwise(clockwise: Boolean) {
+        settings.whiteClockwise = clockwise
+        _state.update { it.copy(whiteClockwise = clockwise) }
+    }
+
     /**
      * A button in a panel. An action that is no longer open (a button pressed twice quickly, the second press after
      * the first changed the game) does nothing.
      */
     fun act(action: Action) {
         val match = _state.value.match ?: return
-        if (Matches.isOpen(match, action)) setMatch(Matches.perform(match, action, dice))
+        if (!Matches.isOpen(match, action)) return
+        // Every action in a panel starts a new part of the game: no undo goes back past it (a roll stays rolled).
+        setMatch(Matches.perform(match, action, dice))
+    }
+
+    /**
+     * Takes back the last play (a tap or a drag, with every move it made). It goes back into the previous player's
+     * turn when that turn ended by itself, until the next player rolls.
+     */
+    fun undo() {
+        val undo = _state.value.undo
+        setMatch(undo.lastOrNull() ?: return, undo.dropLast(1))
+    }
+
+    /** With no legal move for the roll in [match], the turn passes after a short time, so both players see the dice. */
+    private fun passIfNoMove(match: MatchState) {
+        if (!Matches.hasNoMove(match)) return
+        viewModelScope.launch {
+            delay(NO_MOVE_PASS_MS)
+            if (_state.value.match === match) setMatch(Matches.endTurn(match))
+        }
     }
 
     /**
@@ -132,19 +166,32 @@ class GameViewModel(
         _state.update { it.copy(picked = if (canPick) target else null) }
     }
 
-    /** Moves the picked checker to [target], if it can go there. True when it moved. */
+    /**
+     * Moves the picked checker to [target], if it can go there: with one die, or with more dice in one go (each move
+     * on the way is made). True when it moved.
+     */
     private fun tryMove(target: Target): Boolean {
         val match = _state.value.match ?: return false
         val picked = _state.value.picked ?: return false
         val side = match.game.turn
-        val move = Matches.moveFor(match, picked.numberFor(side), target.numberFor(side)) ?: return false
-        setMatch(Matches.move(match, move))
+        val next = Matches.play(match, picked.numberFor(side), target.numberFor(side)) ?: return false
+        // A game that ended is in the stats: it cannot be taken back.
+        setMatch(next, undo = if (next.game.phase is Phase.Over) emptyList() else _state.value.undo + match)
         return true
     }
 
-    /** Puts [match] in play. The stats take in its finished games (they change only when a game ends). */
-    private fun setMatch(match: MatchState) {
-        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match)) }
+    /**
+     * Puts [match] in play, with [undo] as the plays to take back (none, unless a play or an undo gives them). The
+     * stats take in its finished games. A roll with no legal move passes by itself.
+     */
+    private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList()) {
+        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo) }
         changed.trySend(Unit)
+        passIfNoMove(match)
+    }
+
+    private companion object {
+        /** How long a roll with no legal move stays on the board before the turn passes. */
+        const val NO_MOVE_PASS_MS = 2_000L
     }
 }

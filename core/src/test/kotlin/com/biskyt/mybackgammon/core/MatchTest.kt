@@ -37,13 +37,10 @@ class MatchTest {
     @Test
     fun `each player has the actions of their part of the turn`() {
         var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
-        assertEquals(emptySet<Action>(), Matches.actions(match, Side.WHITE)) // no move made yet
+        assertEquals(emptySet<Action>(), Matches.actions(match, Side.WHITE)) // moves are made on the board
         assertEquals(emptySet<Action>(), Matches.actions(match, Side.BLACK))
-        match = Matches.move(match, mv(8, 5, 3))
-        assertEquals(setOf(Action.UNDO), Matches.actions(match, Side.WHITE))
-        match = Matches.move(match, mv(6, 5, 1))
-        assertEquals(setOf(Action.UNDO, Action.END_TURN), Matches.actions(match, Side.WHITE))
-        match = Matches.perform(match, Action.END_TURN, FixedDice())
+        match = Matches.play(match, 8, 5)!!
+        match = Matches.play(match, 6, 5)!!
         assertEquals(setOf(Action.ROLL, Action.DOUBLE), Matches.actions(match, Side.BLACK))
         match = Matches.perform(match, Action.DOUBLE, FixedDice())
         assertEquals(setOf(Action.TAKE, Action.DROP), Matches.actions(match, Side.WHITE))
@@ -53,12 +50,58 @@ class MatchTest {
     }
 
     @Test
-    fun `undo takes back the last move`() {
+    fun `the turn ends by itself after the last move`() {
         var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
-        match = Matches.move(match, mv(8, 5, 3))
-        match = Matches.undo(match)
-        assertEquals(Board.START, match.game.board)
-        assertEquals(emptyList<Move>(), (match.game.phase as Phase.Moving).made)
+        match = Matches.play(match, 8, 5)!!
+        assertEquals(Side.WHITE, match.game.turn) // one die left
+        match = Matches.play(match, 6, 5)!!
+        assertEquals(Side.BLACK, match.game.turn)
+        assertEquals(Phase.ToRoll, match.game.phase)
+    }
+
+    @Test
+    fun `one tap plays both dice with one checker`() {
+        val match = Matches.play(Matches.start("Ann", "Bob", 5, FixedDice(3, 1)), 13, 9)!!
+        assertEquals(1, match.game.board.count(Side.WHITE, 9))
+        assertEquals(4, match.game.board.count(Side.WHITE, 13))
+        assertEquals(Side.BLACK, match.game.turn) // both dice used: the turn ended
+    }
+
+    @Test
+    fun `a one-tap move takes the way with fewer hits, and the blot's point first hits`() {
+        val b = board(white = mapOf(13 to 1), black = mapOf(10 to 1, 20 to 14))
+        val match = MatchState("Ann", "Bob", 5, Game(b, Side.WHITE, Phase.Moving(listOf(3, 1), b)))
+        assertEquals(listOf(mv(13, 12, 1), mv(12, 9, 3)), Matches.pathTo(match, 13, 9))
+        val hit = Matches.play(match, 13, 10)!!
+        assertEquals(1, hit.game.board.bar(Side.BLACK))
+        assertEquals(1, Matches.play(hit, 10, 9)!!.game.board.count(Side.WHITE, 9))
+    }
+
+    @Test
+    fun `a double plays up to four moves in one tap`() {
+        val match = Matches.play(
+            Matches.start("Ann", "Bob", 5, FixedDice(6, 5)).let {
+                it.copy(game = it.game.copy(phase = Phase.Moving(listOf(2, 2), Board.START)))
+            },
+            13,
+            5
+        )!!
+        assertEquals(1, match.game.board.count(Side.WHITE, 5))
+        assertEquals(Side.BLACK, match.game.turn)
+    }
+
+    @Test
+    fun `a one-tap bear-off uses the lower die that does it`() {
+        // Either die bears off the checker on 2 (it is the furthest back). The 3 does it, and the 5 is kept.
+        val b = board(white = mapOf(2 to 1, 1 to 1), black = mapOf(20 to 15), whiteOff = 13)
+        val match = MatchState("Ann", "Bob", 5, Game(b, Side.WHITE, Phase.Moving(listOf(5, 3), b)))
+        assertEquals(listOf(mv(2, 0, 3)), Matches.pathTo(match, 2, 0))
+    }
+
+    @Test
+    fun `no path, no move`() {
+        val match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        assertNull(Matches.play(match, 13, 2))
     }
 
     @Test(expected = IllegalArgumentException::class)

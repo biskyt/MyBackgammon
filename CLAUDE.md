@@ -46,8 +46,16 @@ See also:
 - **Full match rules:** a match to 1, 3, 5, 7, 9 or 11 points, or unlimited play. The doubling cube, gammons, backgammons and the Crawford rule.
 - **Face to face:** Black's panel is at the top, turned 180°, and White's is at the bottom. The phone lies flat between the players.
 - **Each panel** shows the player's own pips left (large), the opponent's pips left (smaller and lighter), the match score and the buttons for that player.
-- **Moves:** tap a checker, then tap where it goes. Drag also works. Undo works until Done.
-- **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a ring.
+- **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
+  makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
+  last move. With no legal move, the turn passes after 2 seconds.
+- **Undo** is one round button in the middle of the tray, for both players. It takes back plays, also into the
+  previous player's turn, until the next roll. It never takes back a roll or a finished game.
+- **Direction:** White plays anticlockwise (home bottom right, the default) or clockwise (home bottom left), on the
+  New match screen and in the menu (`Settings.whiteClockwise`). `BoardLayout(clockwise = true)` is the mirror image.
+- **Dice** tumble for 0.7 s after a roll. This is only a picture: the roll is made first.
+- **The panel of the player who must act now** always has the accent frame, also while they move.
+- **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a pulsing gold ring and glow.
 - **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.
 - **Foldable phones (Galaxy Z Fold 6):** the open screen in either orientation, and the cover screen held sideways. A narrow screen held upright shows "Turn your phone sideways".
 - **Stats:** this match, each pair of players and all players, with Clear stats (after a question).

@@ -5,19 +5,23 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.Cube
 import com.biskyt.mybackgammon.core.FixedDice
+import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.core.board
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 class GameViewModelTest {
@@ -90,7 +94,6 @@ class GameViewModelTest {
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
         vm.tap(Target.Point(5))
-        vm.act(Action.END_TURN)
         vm.act(Action.DOUBLE)
         assertEquals(Phase.DoubleOffered, vm.state.value.match!!.game.phase)
         vm.act(Action.TAKE)
@@ -120,7 +123,6 @@ class GameViewModelTest {
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
         vm.tap(Target.Point(5))
-        vm.act(Action.END_TURN)
         vm.act(Action.DOUBLE)
         vm.act(Action.DROP)
         assertEquals(1, vm.state.value.stats.matches.single().games.size)
@@ -140,5 +142,44 @@ class GameViewModelTest {
         assertEquals(Side.BLACK, vm.state.value.statsFor)
         vm.closeStats()
         assertNull(vm.state.value.statsFor)
+    }
+
+    @Test
+    fun `undo takes back plays, also into the previous player's turn, until the next roll`() {
+        val vm = vm(3, 1, 6, 5)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn) // the turn ended by itself
+        vm.undo()
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn) // back in White's turn
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+        vm.undo()
+        assertEquals(Board.START, vm.state.value.match!!.game.board)
+        vm.undo() // nothing more to take back
+        assertEquals(Board.START, vm.state.value.match!!.game.board)
+        vm.tap(Target.Point(13))
+        vm.tap(Target.Point(9)) // both dice in one tap
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        vm.act(Action.ROLL)
+        assertEquals(emptyList<Any>(), vm.state.value.undo) // a roll cannot be taken back
+    }
+
+    @Test
+    fun `with no legal move the turn passes after two seconds`() {
+        // Black is on the bar, and needs point 6 to enter with a 6. White holds point 6.
+        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val board = board(white = mapOf(6 to 2, 13 to 13), black = mapOf(1 to 14), blackBar = 1)
+        MatchStore(dir).save(start.copy(game = start.game.copy(board = board, turn = Side.BLACK, phase = Phase.ToRoll)))
+        val vm = vm(6, 6)
+        vm.act(Action.ROLL)
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn) // the dice stay on show
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
+        assertEquals(Phase.ToRoll, vm.state.value.match!!.game.phase)
     }
 }
