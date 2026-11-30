@@ -3,6 +3,7 @@ package com.biskyt.mybackgammon.ui.game
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,12 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Action
@@ -61,23 +66,34 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 onMenu = { menuUpsideDown = true },
                 modifier = Modifier.upsideDown(true).testTag(panelTag(top)),
             )
-            BoardView(
-                game = match.game,
-                picked = state.picked,
-                games = match.history.size,
-                // The game number goes up only when the next game starts: the last bear-off still flies.
-                gameKey = match.id to match.gameNumber,
-                bottom = top.other,
-                clockwise = state.options.whiteClockwise,
-                canUndo = state.undo.isNotEmpty(),
-                onTap = vm::tap,
-                onDragStart = vm::dragStart,
-                onDrop = vm::endDrag,
-                onUndo = vm::undo,
-                // The board is drawn with White at the bottom. With White at the top, it is turned round, and every
-                // text on it still faces its player.
-                modifier = Modifier.weight(1f).fillMaxWidth().upsideDown(top == Side.WHITE),
-            )
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BoardView(
+                    game = match.game,
+                    picked = state.picked,
+                    games = match.history.size,
+                    // The game number goes up only when the next game starts: the last bear-off still flies.
+                    gameKey = match.id to match.gameNumber,
+                    bottom = top.other,
+                    clockwise = state.options.whiteClockwise,
+                    canUndo = state.undo.isNotEmpty(),
+                    play = state.lastPlay,
+                    refused = state.refused,
+                    onTap = vm::tap,
+                    onDragStart = vm::dragStart,
+                    onDrop = vm::endDrag,
+                    onUndo = vm::undo,
+                    // The board is drawn with White at the bottom. With White at the top, it is turned round, and every
+                    // text on it still faces its player.
+                    modifier = Modifier.fillMaxSize().upsideDown(top == Side.WHITE),
+                )
+                // The end of a game: a banner for the winner, shown again for each game.
+                (match.game.phase as? Phase.Over)?.let { over ->
+                    key(match.id, match.gameNumber) {
+                        val (title, detail) = winText(match, over)
+                        WinBanner(title, detail, upsideDown = over.result.winner == top)
+                    }
+                }
+            }
             PlayerPanel(
                 panelInfo(vm, match, top.other, upsideDown = false),
                 sizes,
@@ -115,7 +131,6 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
     val other = side.other
     val myTurn = game.turn == side
     val open = Matches.actions(match, side)
-    val lead = game.board.pipCount(other) - game.board.pipCount(side)
     fun button(action: Action, label: Int, primary: Boolean = false) =
         PanelButton(context.getString(label), primary, enabled = action in open) { vm.act(action) }
     val waiting = context.getString(R.string.status_waiting, match.name(other))
@@ -155,26 +170,42 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         Phase.DoubleOffered -> !myTurn
         else -> myTurn
     }
-    val scoreLabel = if (match.length == 0) R.string.match_unlimited else R.string.match_to
+    val scoreLabel = when {
+        match.length == 0 -> R.string.match_unlimited
+        game.crawford -> R.string.match_to_crawford
+        else -> R.string.match_to
+    }
     return PanelInfo(
         side = side,
         name = match.name(side),
         status = status,
         active = accent,
         pips = game.board.pipCount(side),
-        lead = when {
-            lead > 0 -> context.resources.getQuantityString(R.plurals.pips_ahead, lead, lead)
-            lead < 0 -> context.resources.getQuantityString(R.plurals.pips_behind, -lead, -lead)
-            else -> context.getString(R.string.pips_level)
-        },
-        leadAccent = lead > 0,
         opponentName = match.name(other),
         opponentPips = game.board.pipCount(other),
         scoreLabel = context.getString(scoreLabel, match.length),
         score = match.score(side),
-        gameLine = context.getString(if (game.crawford) R.string.game_number_crawford else R.string.game_number, match.gameNumber),
         buttons = buttons,
     )
+}
+
+/** The win banner's words: "Toby wins a gammon!" and "2 points", or the match score when the match is won. */
+@Composable
+private fun winText(match: MatchState, over: Phase.Over): Pair<String, String> {
+    val result = over.result
+    val name = match.name(result.winner)
+    val title = when {
+        match.winner != null -> stringResource(R.string.win_match, name)
+        result.kind == WinKind.GAMMON -> stringResource(R.string.win_gammon, name)
+        result.kind == WinKind.BACKGAMMON -> stringResource(R.string.win_backgammon, name)
+        else -> stringResource(R.string.win_single, name)
+    }
+    val detail = if (match.winner != null) {
+        stringResource(R.string.win_score, match.score(result.winner), match.score(result.winner.other))
+    } else {
+        pluralStringResource(R.plurals.win_points, result.points, result.points)
+    }
+    return title to detail
 }
 
 /** "You win a gammon · 2 points" for the winner, "Sam wins a gammon · 2 points" for the other player. */

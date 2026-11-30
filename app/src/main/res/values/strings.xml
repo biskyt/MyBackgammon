@@ -5,20 +5,9 @@
 
     <!-- The player panels -->
     <string name="pips_left">PIPS LEFT</string>
-    <string name="opponent_pips">pips left</string>
-    <plurals name="pips_ahead">
-        <item quantity="one">%1$d ahead</item>
-        <item quantity="other">%1$d ahead</item>
-    </plurals>
-    <plurals name="pips_behind">
-        <item quantity="one">%1$d behind</item>
-        <item quantity="other">%1$d behind</item>
-    </plurals>
-    <string name="pips_level">Level</string>
     <string name="match_to">MATCH TO %1$d</string>
     <string name="match_unlimited">UNLIMITED</string>
-    <string name="game_number">Game %1$d</string>
-    <string name="game_number_crawford">Game %1$d · Crawford</string>
+    <string name="match_to_crawford">MATCH TO %1$d · CRAWFORD</string>
     <string name="menu">Menu</string>
 
     <string name="status_to_roll">Your turn</string>
@@ -39,6 +28,17 @@
     <plurals name="result_points">
         <item quantity="one">%1$s · %2$d point</item>
         <item quantity="other">%1$s · %2$d points</item>
+    </plurals>
+
+    <!-- The win banner -->
+    <string name="win_single">%1$s wins!</string>
+    <string name="win_gammon">%1$s wins a gammon!</string>
+    <string name="win_backgammon">%1$s wins a backgammon!</string>
+    <string name="win_match">%1$s wins the match!</string>
+    <string name="win_score">%1$d – %2$d</string>
+    <plurals name="win_points">
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
     </plurals>
 
     <string name="button_roll">Roll</string>
@@ -94,6 +94,7 @@
     <string name="stat_highest_cube">Highest cube</string>
     <string name="stat_rolls">Rolls</string>
     <string name="stat_doubles">Doubles rolled</string>
+    <string name="stat_double_pips">Pips from doubles</string>
     <string name="stat_pips_rolled">Pips rolled</string>
     <string name="stat_pips_each_roll">Pips for each roll</string>
     <string name="stat_hits">Hits</string>

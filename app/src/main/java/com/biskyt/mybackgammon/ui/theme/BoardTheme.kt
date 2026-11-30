@@ -54,8 +54,10 @@ data class BoardTheme(
     val muted = Color(0xFFAEB4BC)
     val opponentPips = Color(0xFFC9CED5)
     val button = Shade(Color(0xFF3A4048), Color(0xFF2C3138))
-    val white = CheckerColours(Color(0xFFFFFFFF), Color(0xFFECE7DE), Color(0xFFBDB6AA), Color(0x40000000))
-    val black = CheckerColours(Color(0xFF5A5A5A), Color(0xFF262626), Color(0xFF0B0B0B), Color(0x33FFFFFF))
+
+    // A dark rim on the white checkers and a light one on the black, so each stands out on any point.
+    val white = CheckerColours(Color(0xFFFFFFFF), Color(0xFFEFEAE1), Color(0xFFB9B1A3), Color(0x99000000))
+    val black = CheckerColours(Color(0xFF5A5A5A), Color(0xFF262626), Color(0xFF0B0B0B), Color(0x66FFFFFF))
 
     /** The screen behind the board and the other pages: lighter in the middle. */
     val screen: Brush = Brush.radialGradient(listOf(screenCentre, screenEdge))
@@ -68,7 +70,8 @@ data class BoardTheme(
             field = Shade(Color(0xFF50565E), Color(0xFF3A3F46)),
             bar = Shade(Color(0xFF2D3238), Color(0xFF1C1F23)),
             pointA = Shade(Color(0xFFC9402F), Color(0xFF8C2A20)),
-            pointB = Shade(Color(0xFFF1ECE3), Color(0xFFBDB6AA)),
+            // Bone, darker than the white checkers, so they stand out on it.
+            pointB = Shade(Color(0xFFD6C8B0), Color(0xFFA69479)),
             pointLabel = Color(0xFFD2D6DC),
             accent = Color(0xFFB83A2E),
             accentText = Color(0xFFE8796C),
@@ -77,7 +80,7 @@ data class BoardTheme(
             die = Shade(Color(0xFFFFFFFF), Color(0xFFE4DED3)),
             diePip = Color(0xFF111111),
             cubeText = Color(0xFF1A1A1A),
-            shadow = Color(0x99000000),
+            shadow = Color(0xB3000000),
             pickedRing = Color(0xFFF5C542),
         )
 

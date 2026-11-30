@@ -13,6 +13,15 @@ class RulesTest {
     }
 
     @Test
+    fun `held counts a point, the bar or off for each side`() {
+        val b = board(white = mapOf(6 to 3), black = mapOf(19 to 2), whiteBar = 1, blackOff = 4)
+        assertEquals(3, b.held(Side.WHITE, 6))
+        assertEquals(1, b.held(Side.WHITE, Side.WHITE.barPoint))
+        assertEquals(4, b.held(Side.BLACK, Side.BLACK.offPoint))
+        assertEquals(0, b.held(Side.BLACK, Side.BLACK.barPoint))
+    }
+
+    @Test
     fun `an opening 3-1 can make the 5-point`() {
         val plays = Rules.legalPlays(Board.START, Side.WHITE, listOf(3, 1))
         assertTrue(plays.all { it.size == 2 })

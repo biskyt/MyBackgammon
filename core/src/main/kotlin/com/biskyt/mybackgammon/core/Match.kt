@@ -215,8 +215,10 @@ object Matches {
      * way is made, and a checker it lands on alone is hit. When the play is then whole, the turn ends. Null when the
      * checker cannot get there.
      */
-    fun play(state: MatchState, from: Int, to: Int): MatchState? {
-        val path = pathTo(state, from, to) ?: return null
+    fun play(state: MatchState, from: Int, to: Int): MatchState? = pathTo(state, from, to)?.let { play(state, it) }
+
+    /** Makes the legal moves of [path] one after the other (from [pathTo]); when the play is then whole, the turn ends. */
+    fun play(state: MatchState, path: List<Move>): MatchState {
         val after = path.fold(state, ::move)
         return if (canEndTurn(after)) endTurn(after) else after
     }

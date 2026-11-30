@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +32,9 @@ import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 /** Narrower than this and held upright (a folded phone's cover screen), the app asks the player to turn the phone. */
 val NARROW = 600.dp
 
+/** The game screen's key in the saved state. */
+private const val GAME = "game"
+
 @Composable
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -44,6 +48,8 @@ fun AppRoot(vm: GameViewModel) {
                 with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { DpSize(it.width.toDp(), it.height.toDp()) } }
             val match = state.match
             val statsUpsideDown = state.statsUpsideDown
+            // Keeps the game screen's saved state (a win banner already shown) while another screen is in front.
+            val saved = rememberSaveableStateHolder()
             when {
                 window.width < NARROW && window.height > window.width -> TurnPhoneScreen()
                 statsUpsideDown != null -> StatsScreen(state.stats, match, statsUpsideDown, vm::clearStats, vm::closeStats)
@@ -56,7 +62,7 @@ fun AppRoot(vm: GameViewModel) {
                     onStart = vm::newMatch,
                     onBack = if (match != null) vm::cancelSetUp else null,
                 )
-                else -> GameScreen(vm, match, state)
+                else -> saved.SaveableStateProvider(GAME) { GameScreen(vm, match, state) }
             }
         }
     }

@@ -178,6 +178,7 @@ private fun statRows(players: List<PlayerTotals>, showMatches: Boolean): List<St
         row(stringResource(R.string.stat_highest_cube)) { it.highestCube },
         row(stringResource(R.string.stat_rolls)) { it.dice.rolls },
         row(stringResource(R.string.stat_doubles)) { it.dice.doubles },
+        row(stringResource(R.string.stat_double_pips)) { it.dice.doublePips },
         row(stringResource(R.string.stat_pips_rolled)) { it.dice.pipsRolled },
         row(stringResource(R.string.stat_pips_each_roll), each),
         row(stringResource(R.string.stat_hits)) { it.dice.hits },

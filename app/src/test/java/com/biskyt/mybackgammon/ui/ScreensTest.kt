@@ -60,6 +60,22 @@ class ScreensTest {
     fun `folded and sideways`() = shoot("cover-sideways-classic", BoardOptions())
 
     @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `the win banner`() {
+        settings.options = BoardOptions()
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 15), whiteOff = 14)
+        val game = Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))
+        MatchStore(dir).save(MatchState("Toby", "Sam", 5, game))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        vm.tap(Target.Point(1))
+        vm.tap(Target.Off)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Toby wins a gammon!").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("screenshots/win.png")
+    }
+
+    @Test
     @Config(qualifiers = COVER_UPRIGHT)
     fun `folded and upright asks to turn the phone`() {
         compose.setContent { AppRoot(vm(BoardOptions())) }

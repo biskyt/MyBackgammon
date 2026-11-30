@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class SideStats(
     val rolls: Int = 0,
     val doubles: Int = 0,
+    /** The pips that doubles gave: a 6-6 gives 24. */
+    val doublePips: Int = 0,
     val pipsRolled: Int = 0,
     val faces: List<Int> = List(SecureDice.FACES) { 0 },
     val hits: Int = 0,
@@ -15,10 +17,13 @@ data class SideStats(
     /** These stats after a roll of [dice]. A double counts its pips four times, as the player moves them four times. */
     fun rolled(dice: List<Int>): SideStats {
         val toPlay = Rules.diceToPlay(dice)
+        val double = toPlay.size > dice.size
+        val pips = toPlay.sum()
         return copy(
             rolls = rolls + 1,
-            doubles = doubles + if (toPlay.size > dice.size) 1 else 0,
-            pipsRolled = pipsRolled + toPlay.sum(),
+            doubles = doubles + if (double) 1 else 0,
+            doublePips = doublePips + if (double) pips else 0,
+            pipsRolled = pipsRolled + pips,
             faces = faces.mapIndexed { i, n -> n + dice.count { it == i + 1 } },
         )
     }
@@ -32,6 +37,7 @@ data class SideStats(
     operator fun plus(o: SideStats) = SideStats(
         rolls + o.rolls,
         doubles + o.doubles,
+        doublePips + o.doublePips,
         pipsRolled + o.pipsRolled,
         faces.zip(o.faces) { a, b -> a + b },
         hits + o.hits,
