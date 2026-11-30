@@ -20,6 +20,8 @@ See also:
 - **Long waits (CI, test loops, agents) go in the background.**
 - **Answer the owner's questions straight away**, then carry on.
 - **Release notes are short:** a bullet list, one brief sentence for each change.
+- **No versions that cannot be used** (the owner, 2026-11-30): finish every step of a feature before it gets a version
+  number and a build. Work in progress adds to the unreleased version's CHANGELOG section, with no new number.
 
 ## Process for each change
 1. Make the change with tests. Check that a new test fails without the fix.
@@ -28,10 +30,12 @@ See also:
    - `./gradlew :core:test :app:testDebugUnitTest`
    - `./gradlew ktlintFormat` fixes most style issues. Run `ktlintCheck` again after it.
 3. Run `/simplify`, then `/code-review`, then apply their fixes.
-4. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts` for each PR that changes the app.
+4. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts` only for the first PR after a release (see
+   the standing instructions: no versions that cannot be used).
 5. Add a `## x.y.z` section at the top of `CHANGELOG.md`, written for the players.
 6. Commit, push to the working branch and open a PR to `main`. CI runs on pull requests only.
 7. When CI is green, merge the PR (merge commit).
+8. When a version is complete, start `release.yml` on `main` (see RELEASING.md) and give the owner the release link.
 
 ## Product decisions from the owner (2026-11-30)
 - **Two players, one device** (pass and play). No computer player and no online play.
@@ -43,7 +47,7 @@ See also:
 - **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a ring.
 - **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.
 - **Foldable phones (Galaxy Z Fold 6):** the open screen in either orientation, and the cover screen held sideways. A narrow screen held upright shows "Turn your phone sideways".
-- **Stats:** for each match and running totals for each pair of players, with Clear stats (after a question). The core counts them now. The screens come next (see ROADMAP.md).
+- **Stats:** this match, each pair of players and all players, with Clear stats (after a question).
 
 ## Gotchas
 - **Board numbers** (core/Board.kt): points 1 to 24. White moves from 24 down to 1, Black from 1 up to 24. White's bar is 25 and its off is 0. Black's bar is 0 and its off is 25. `Target` (ui/game/BoardLayout.kt) keeps the bar and the tray apart from the points, so one number never means two places.
@@ -51,5 +55,6 @@ See also:
 - **Actions** (core/Match.kt): `Matches.actions(state, side)` says what each player can do now. The panels build their buttons from it, and `GameViewModel.act` performs an action only when it is open. A second fast press of a button does nothing.
 - **The board drawing and the taps** use the same `BoardLayout`, so they always agree. A UI test taps a point at `BoardLayout.column(point).center`.
 - **The saved match** is one JSON file (`MatchStore`, `match.json`, written with `AtomicFile`). Each change is saved in the background, and each save writes the newest match. `MainActivity.onStop` saves at once, so a move just before the app closes is kept. A file that cannot be read starts a new match, and a failed save keeps the last saved one.
+- **Stats** (core/StatsBook.kt): `StatsBook` keeps each match's finished games under the match's id (its start time), in `stats.json`. A player is their name, in either colour. `Totals` adds them up. Clear stats keeps the games of the match in play that finished before it out of the book (`clearedMatch`, `clearedGames`).
 - **Fonts** (DM Serif Display, Source Sans 3) are bundled in `res/font`, with their licences in `assets/licences`. The app loads nothing from the network.
 - **Never run `pkill -f <pattern>`** where the pattern is also in your own command line.

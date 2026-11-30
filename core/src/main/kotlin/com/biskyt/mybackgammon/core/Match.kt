@@ -71,6 +71,8 @@ data class MatchState(
     val length: Int,
     val game: Game,
     val history: List<GameRecord> = emptyList(),
+    /** The match's id: when it started, in milliseconds. The stats keep each match under its id. */
+    val id: Long = 0,
 ) {
     fun name(side: Side): String = if (side == Side.WHITE) white else black
 
@@ -94,8 +96,8 @@ object Matches {
     private const val MAX_CUBE = 64
 
     /** A new match. The first game starts with the opening roll: see [openingGame]. */
-    fun start(white: String, black: String, length: Int, dice: DiceRoller): MatchState =
-        MatchState(white, black, length, openingGame(crawford = false, dice))
+    fun start(white: String, black: String, length: Int, dice: DiceRoller, id: Long = System.currentTimeMillis()): MatchState =
+        MatchState(white, black, length, openingGame(crawford = false, dice), id = id)
 
     /**
      * A new game. Each player rolls one die, again on a tie. The player with the higher die moves first, with both

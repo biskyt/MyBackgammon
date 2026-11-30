@@ -43,8 +43,10 @@ fun AppRoot(vm: GameViewModel) {
             val window =
                 with(LocalDensity.current) { LocalWindowInfo.current.containerSize.let { DpSize(it.width.toDp(), it.height.toDp()) } }
             val match = state.match
+            val statsFor = state.statsFor
             when {
                 window.width < NARROW && window.height > window.width -> TurnPhoneScreen()
+                statsFor != null -> StatsScreen(state.stats, match, statsFor, vm::clearStats, vm::closeStats)
                 state.settingUp || match == null -> NewMatchScreen(
                     lastWhite = vm.lastWhite,
                     lastBlack = vm.lastBlack,

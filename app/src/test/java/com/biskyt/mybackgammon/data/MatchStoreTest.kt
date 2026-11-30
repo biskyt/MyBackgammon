@@ -2,6 +2,7 @@ package com.biskyt.mybackgammon.data
 
 import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Matches
+import com.biskyt.mybackgammon.core.StatsBook
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -30,5 +31,21 @@ class MatchStoreTest {
         assertNull(MatchStore(dir).load())
         file.writeText("{ not json")
         assertNull(MatchStore(dir).load())
+    }
+
+    @Test
+    fun `a stats file that cannot be read is kept, not written over`() {
+        File(dir, "stats.json").writeText("{ from a newer version")
+        val store = MatchStore(dir)
+        assertEquals(StatsBook(), store.loadStats())
+        assertEquals("{ from a newer version", File(dir, "stats.json.bad").readText())
+        store.saveStats(StatsBook())
+        assertEquals("{ from a newer version", File(dir, "stats.json.bad").readText())
+    }
+
+    @Test
+    fun `no file yet is not a damaged file`() {
+        assertEquals(StatsBook(), MatchStore(dir).loadStats())
+        assertEquals(false, File(dir, "stats.json.bad").exists())
     }
 }

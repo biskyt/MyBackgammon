@@ -219,7 +219,7 @@ private fun MenuButton(size: Dp, theme: BoardTheme, onClick: () -> Unit) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        // Three bars of different heights: the menu holds the look and a new match (and later, the stats).
+        // Three bars of different heights: the menu holds the look, the stats and a new match.
         Canvas(Modifier.size(size * 0.46f)) {
             val stroke = 2.dp.toPx()
             val w = this.size.width

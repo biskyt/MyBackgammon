@@ -9,3 +9,4 @@ captures/
 spike-out/
 __pycache__/
 app/screenshots/
+*.apk

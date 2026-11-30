@@ -23,6 +23,12 @@ data class SideStats(
         )
     }
 
+    /** The pips rolled for each roll, on average (0 with no rolls). */
+    val pipsPerRoll: Double get() = if (rolls == 0) 0.0 else pipsRolled.toDouble() / rolls
+
+    /** The share of the dice that showed [face] (1 to 6), in whole per cent (0 with no rolls). */
+    fun facePercent(face: Int): Int = faces.sum().let { all -> if (all == 0) 0 else faces[face - 1] * 100 / all }
+
     operator fun plus(o: SideStats) = SideStats(
         rolls + o.rolls,
         doubles + o.doubles,

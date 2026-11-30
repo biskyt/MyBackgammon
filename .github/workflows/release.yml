@@ -1,0 +1,205 @@
+name: Release
+
+# Publishes a GitHub Release with the signed APK, to install on a phone or tablet. A copy of MyTVLauncher's release,
+# without its Google Play upload. Start it by pushing a tag that matches the app's versionName
+# (`git tag v0.1.0 && git push origin v0.1.0`), or from the Actions tab ("Run workflow") on main, which tags it for you.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # To find the commit's pull request and read its CI results (see "Pull request CI passed").
+  pull-requests: read
+  checks: read
+
+# One release at a time (a tag push and a hand-started run could otherwise both publish).
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      # Before anything is set up: a release is made from main (or a tag on it), and only once.
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          fail() { echo "::error::$1"; exit 1; }
+          case "$GITHUB_REF" in
+            "refs/tags/v$version")
+              on_main=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status 2>&1) || true
+              [ "$on_main" = identical ] || [ "$on_main" = behind ] || fail "Tag v$version isn't on main: $on_main" ;;
+            refs/heads/main)
+              # Started by hand: the tag is made by this run, so one already there was left by an earlier run.
+              # (ls-remote: 0 found, 2 not found, anything else couldn't check.)
+              status=0
+              git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || status=$?
+              [ "$status" != 0 ] || fail "Tag v$version already exists: delete it if a failed run left it"
+              [ "$status" = 2 ] || fail "Couldn't check for a tag v$version (git ls-remote: $status)" ;;
+            *)
+              fail "$GITHUB_REF isn't main or the tag v$version (versionName in app/build.gradle.kts)" ;;
+          esac
+          release=$(gh api -i "repos/$GITHUB_REPOSITORY/releases/tags/v$version" 2>/dev/null | head -1 | cut -d' ' -f2)
+          case "$release" in
+            404) ;;
+            200) fail "Release v$version already exists" ;;
+            *) fail "Couldn't check for an existing release (HTTP $release)" ;;
+          esac
+
+      # The checks and tests ran on the pull request (CI) on this same code, so they do not run again here, as in the
+      # sister apps. This step makes sure they passed:
+      # the commit's pull request must have every check run green (or skipped). A commit with no pull request is refused.
+      - name: Pull request CI passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          # The pull request merged as this very commit (a merge commit is in one pull request only).
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .merge_commit_sha == env.GITHUB_SHA)][0].head.sha // empty') \
+            || fail "Couldn't find the pull request of $GITHUB_SHA"
+          [ -n "$head" ] || fail "$GITHUB_SHA came from no merged pull request, so no CI ran on it. Release from a merged pull request."
+          # main before the merge is the merge's first parent. A pull request that was behind it was not tested with it
+          # (as in MyTVPlayer and MyPlexPlayer).
+          base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha') || fail "Couldn't read $GITHUB_SHA's parents"
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$head" --jq .behind_by) || fail "Couldn't compare $head with $base"
+          [ "$behind" = 0 ] ||
+            fail "The pull request was $behind commit(s) behind main when it was merged: merge main into it, and let CI pass"
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" \
+            --jq '.check_runs[] | "\(.name)=\(.status)/\(.conclusion)"') || fail "Couldn't read the check runs of $head"
+          echo "$runs"
+          # CI itself must be there and green.
+          echo "$runs" | grep -qx 'build=completed/success' || fail "CI (build) did not pass on the pull request's head $head"
+          bad=$(echo "$runs" | grep -v -E '=completed/(success|skipped|neutral)$' || true)
+          [ -z "$bad" ] || fail "The pull request's checks did not all pass: $bad"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # Robolectric's Android images (about 250 MB, fetched into ~/.m2 on first use). Release runs on main keep the cache
+      # that CI's pull request runs read: CI does not run on main (setup-gradle saves the Gradle cache here the same way).
+      # The tests no longer run here, so when the cache is missing (a new Robolectric version), one small test fetches
+      # the images for it.
+      - name: Robolectric cache key
+        id: robolectric
+        run: echo "key=$(.github/scripts/robolectric-cache-key.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v4
+        id: robolectric-cache
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+
+      # The upload key lives in repository secrets. Without them the build falls back to the public development key,
+      # which is fine for testing but must not be used for a real release (anyone could sign an "update").
+      # Only MYBACKGAMMON_KEYSTORE_BASE64 and MYBACKGAMMON_KEYSTORE_PASSWORD are needed: the key password defaults to the keystore's
+      # (keytool uses one password for both) and the alias to "mybackgammon"; the other two secrets override them.
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MYBACKGAMMON_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MYBACKGAMMON_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYBACKGAMMON_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYBACKGAMMON_KEY_PASSWORD || secrets.MYBACKGAMMON_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            # A secret pasted with a newline at its end: the newline is not part of the password. (Through GITHUB_ENV,
+            # Gradle never saw it, but keytool below would.)
+            KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r')
+            KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -d '\r')
+            KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r')
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "MYBACKGAMMON_KEYSTORE=$RUNNER_TEMP/release.keystore"
+              echo "MYBACKGAMMON_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "MYBACKGAMMON_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "SIGNED_WITH=release" >> "$GITHUB_ENV"
+            # A clear message before the build, in place of Gradle's "Failed to read key ... null": the aliases in the
+            # keystore (names only, no passwords), and whether the one asked for is among them.
+            listing=$(keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$KEYSTORE_PASSWORD" 2>&1 || true)
+            aliases=$(printf '%s\n' "$listing" | sed -n 's/^\([^,]*\), .*PrivateKeyEntry.*$/\1/p')
+            if [ -z "$aliases" ]; then
+              # keytool's own message (it never shows the password), and the file's size and first bytes' type.
+              printf '%s\n' "$listing" | grep -v '^Picked up' | head -5
+              echo "Keystore file: $(wc -c < "$RUNNER_TEMP/release.keystore") bytes, $(file -b "$RUNNER_TEMP/release.keystore")"
+              echo "::error::The keystore did not open with MYBACKGAMMON_KEYSTORE_PASSWORD, or it holds no key."
+              exit 1
+            fi
+            # With no MYBACKGAMMON_KEY_ALIAS, the keystore's only key is used.
+            if [ -z "$KEY_ALIAS" ]; then
+              if [ "$(printf '%s\n' "$aliases" | wc -l)" -ne 1 ]; then
+                echo "::error::The keystore holds more than one key: set MYBACKGAMMON_KEY_ALIAS to one of: $(printf '%s ' $aliases)"
+                exit 1
+              fi
+              KEY_ALIAS=$aliases
+            elif ! printf '%s\n' "$aliases" | grep -Fixq -- "$KEY_ALIAS"; then
+              echo "::error::No key named as MYBACKGAMMON_KEY_ALIAS in the keystore. Its keys: $(printf '%s ' $aliases)"
+              exit 1
+            fi
+            echo "MYBACKGAMMON_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            # Reading the private key needs the key's own password: a wrong one is Gradle's "null".
+            if ! keytool -certreq -alias "$KEY_ALIAS" -keystore "$RUNNER_TEMP/release.keystore" \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" > /dev/null 2>&1; then
+              echo "::error::The key did not open with MYBACKGAMMON_KEY_PASSWORD (or, if it is not set, MYBACKGAMMON_KEYSTORE_PASSWORD)."
+              exit 1
+            fi
+          else
+            echo "::warning::No signing secrets set: this release is signed with the public development key."
+            echo "SIGNED_WITH=development" >> "$GITHUB_ENV"
+          fi
+
+      # One Robolectric test fetches the images for the cache key's SDK (robolectric.properties' sdk=34). A test with
+      # an @Config(sdk = ...) of its own would need one of its own here too.
+      - name: Fill the Robolectric cache
+        if: steps.robolectric-cache.outputs.cache-hit != 'true'
+        run: ./gradlew :app:testDebugUnitTest --tests '*MatchStoreTest*'
+
+      - uses: actions/cache/save@v4
+        if: steps.robolectric-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+
+      - name: Build the APK
+        run: ./gradlew :app:assembleRelease
+
+      - name: Collect files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/MyBackgammon-$v.apk"
+          (cd dist && sha256sum MyBackgammon-*.apk > SHA256SUMS.txt)
+          # Release notes: this version's section of CHANGELOG.md, and any versions since the last release.
+          .github/scripts/release-notes.sh "$v" > dist/notes.md
+          if [ "$SIGNED_WITH" = "development" ]; then
+            printf '\n> **Test build:** signed with the public development key. Not for general distribution.\n' >> dist/notes.md
+          fi
+          printf '\n**Install:** download the APK on your phone or tablet and open it. Android asks once to allow installs from your browser.\n' >> dist/notes.md
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: MyBackgammon ${{ steps.version.outputs.version }}
+          body_path: dist/notes.md
+          prerelease: ${{ env.SIGNED_WITH == 'development' || startsWith(steps.version.outputs.version, '0.') }}
+          files: |
+            dist/MyBackgammon-*.apk
+            dist/SHA256SUMS.txt

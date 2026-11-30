@@ -6,6 +6,8 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.DiceRoller
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
+import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
@@ -20,12 +22,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the screens show. [picked] is the checker the player picked up. [settingUp] shows the New match screen. */
+/**
+ * What the screens show. [picked] is the checker the player picked up. [settingUp] shows the New match screen.
+ * [statsFor] shows the Stats screen, turned to face that player.
+ */
 data class UiState(
     val match: MatchState?,
     val picked: Target? = null,
     val look: Look = Look.CLASSIC,
     val settingUp: Boolean = match == null,
+    val stats: StatsBook = StatsBook(),
+    val statsFor: Side? = null,
 )
 
 /** The match in play, and what the players do to it. Each change is saved in the background. */
@@ -35,12 +42,14 @@ class GameViewModel(
     private val dice: DiceRoller,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(UiState(store.load(), look = settings.look))
+    private val _state = MutableStateFlow(UiState(store.load(), look = settings.look, stats = store.loadStats()))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     // A note that the match changed. Each save writes the newest match, so notes that wait are merged into one.
     private val changed = Channel<Unit>(Channel.CONFLATED)
     private val saving = Any()
+    private var savedMatch: MatchState? = _state.value.match
+    private var savedStats: StatsBook = _state.value.stats
 
     init {
         viewModelScope.launch(io) { changed.consumeEach { saveNow() } }
@@ -50,7 +59,13 @@ class GameViewModel(
      * Saves the newest match at once. The activity calls it when it stops, so a move made just before the app
      * closes is kept. The file is small, so the write is quick.
      */
-    fun saveNow() = synchronized(saving) { store.save(_state.value.match) }
+    fun saveNow() = synchronized(saving) {
+        val state = _state.value
+        // Each file is written only when it changed: the stats change only when a game ends or they are cleared.
+        // A write that failed is tried again at the next save.
+        if (state.match !== savedMatch && store.save(state.match)) savedMatch = state.match
+        if (state.stats !== savedStats && store.saveStats(state.stats)) savedStats = state.stats
+    }
 
     val lastWhite: String? get() = settings.lastWhite
     val lastBlack: String? get() = settings.lastBlack
@@ -66,6 +81,17 @@ class GameViewModel(
     fun showSetUp() = _state.update { it.copy(settingUp = true, picked = null) }
 
     fun cancelSetUp() = _state.update { if (it.match != null) it.copy(settingUp = false) else it }
+
+    /** Opens the Stats screen, turned to face [side]'s player. */
+    fun showStats(side: Side) = _state.update { it.copy(statsFor = side) }
+
+    fun closeStats() = _state.update { it.copy(statsFor = null) }
+
+    /** Clears every stat. The games of the match in play that finished already stay out of the stats. */
+    fun clearStats() {
+        _state.update { it.copy(stats = it.stats.cleared(it.match)) }
+        changed.trySend(Unit)
+    }
 
     fun setLook(look: Look) {
         settings.look = look
@@ -116,8 +142,9 @@ class GameViewModel(
         return true
     }
 
+    /** Puts [match] in play. The stats take in its finished games (they change only when a game ends). */
     private fun setMatch(match: MatchState) {
-        _state.update { it.copy(match = match, picked = null) }
+        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match)) }
         changed.trySend(Unit)
     }
 }

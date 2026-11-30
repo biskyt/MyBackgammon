@@ -68,6 +68,32 @@
     <string name="look_navy">Navy and turquoise</string>
     <string name="start">Start</string>
     <string name="back_to_game">Back to the game</string>
+    <string name="names_differ">Give the two players different names.</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Stats</string>
+    <string name="stats_this_match">This match</string>
+    <string name="stats_pair">%1$s v %2$s</string>
+    <string name="stats_all">All players</string>
+    <string name="stats_none">No finished games yet.</string>
+    <string name="stats_clear">Clear stats</string>
+    <string name="stats_clear_question">Delete all stats and the match history? The match in play goes on. You cannot undo this.</string>
+    <string name="stats_keep">Keep the stats</string>
+    <string name="stat_matches">Matches</string>
+    <string name="stat_matches_won">Matches won</string>
+    <string name="stat_games">Games</string>
+    <string name="stat_games_won">Games won</string>
+    <string name="stat_points">Points won</string>
+    <string name="stat_gammons">Gammons won</string>
+    <string name="stat_backgammons">Backgammons won</string>
+    <string name="stat_highest_cube">Highest cube</string>
+    <string name="stat_rolls">Rolls</string>
+    <string name="stat_doubles">Doubles rolled</string>
+    <string name="stat_pips_rolled">Pips rolled</string>
+    <string name="stat_pips_each_roll">Pips for each roll</string>
+    <string name="stat_hits">Hits</string>
+    <string name="stat_turns">Turns</string>
+    <string name="stat_face">Rolled a %1$d</string>
 
     <!-- A narrow screen held upright -->
     <string name="turn_phone">Turn your phone sideways</string>

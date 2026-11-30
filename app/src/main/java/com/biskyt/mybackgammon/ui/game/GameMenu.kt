@@ -29,9 +29,9 @@ import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 import com.biskyt.mybackgammon.ui.theme.Look
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
 
-/** The game's menu: the look, and a new match (after a question). It faces the player who opened it. */
+/** The game's menu: the look, the stats, and a new match (after a question). It faces the player who opened it. */
 @Composable
-fun GameMenu(facing: Side, look: Look, onLook: (Look) -> Unit, onNewMatch: () -> Unit, onClose: () -> Unit) {
+fun GameMenu(facing: Side, look: Look, onLook: (Look) -> Unit, onStats: () -> Unit, onNewMatch: () -> Unit, onClose: () -> Unit) {
     val theme = LocalBoardTheme.current
     var asking by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose) {
@@ -59,6 +59,7 @@ fun GameMenu(facing: Side, look: Look, onLook: (Look) -> Unit, onNewMatch: () ->
                 LookChoice(look, onLook)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(onClick = onClose) { Text(stringResource(R.string.menu_close)) }
+                    TextButton(onClick = onStats) { Text(stringResource(R.string.stats_title)) }
                     Button(onClick = {
                         asking = true
                     }, colors = accentButtonColors()) {
