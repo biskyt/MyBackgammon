@@ -111,4 +111,34 @@ class GameViewModelTest {
         assertEquals("Ann", again.lastWhite)
         assertEquals(7, again.lastLength)
     }
+
+    @Test
+    fun `a finished game goes into the stats, which are kept and can be cleared`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        vm.act(Action.END_TURN)
+        vm.act(Action.DOUBLE)
+        vm.act(Action.DROP)
+        assertEquals(1, vm.state.value.stats.matches.single().games.size)
+        vm.saveNow()
+        assertEquals(vm.state.value.stats, vm().state.value.stats)
+        vm.clearStats()
+        assertEquals(emptyList<Any>(), vm.state.value.stats.matches)
+        vm.saveNow()
+        assertEquals(emptyList<Any>(), vm().state.value.stats.matches)
+    }
+
+    @Test
+    fun `the stats open facing the player who asked`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.showStats(Side.BLACK)
+        assertEquals(Side.BLACK, vm.state.value.statsFor)
+        vm.closeStats()
+        assertNull(vm.state.value.statsFor)
+    }
 }

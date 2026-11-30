@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
+import com.biskyt.mybackgammon.core.Action
+import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Game
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Phase
@@ -64,6 +66,25 @@ class ScreensTest {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Match length").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/new-match.png")
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `the stats of a match`() {
+        settings.look = Look.CLASSIC
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(3, 1), io = Dispatchers.Unconfined)
+        vm.newMatch("Toby", "Sam", 5)
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        vm.act(Action.END_TURN)
+        vm.act(Action.DOUBLE)
+        vm.act(Action.DROP)
+        vm.showStats(Side.WHITE)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Games won").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("screenshots/stats.png")
     }
 
     /** The design's position: Toby (White) to move with 5 and 3, the checker on 13 picked up, Sam's checker on the bar. */

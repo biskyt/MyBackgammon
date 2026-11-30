@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
+import com.biskyt.mybackgammon.core.Totals
 import com.biskyt.mybackgammon.ui.game.LookChoice
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
@@ -91,10 +92,23 @@ fun NewMatchScreen(
             Label(stringResource(R.string.menu_look))
             LookChoice(look, onLook)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val whiteName = white.trim().ifEmpty { defaultWhite }
+                val blackName = black.trim().ifEmpty { defaultBlack }
+                // The stats know a player by name, so the two players need two names.
+                val sameName = Totals.samePlayer(whiteName, blackName)
                 Button(
-                    onClick = { onStart(white.trim().ifEmpty { defaultWhite }, black.trim().ifEmpty { defaultBlack }, length) },
+                    onClick = { onStart(whiteName, blackName, length) },
+                    enabled = !sameName,
                     colors = accentButtonColors(),
                 ) { Text(stringResource(R.string.start), fontSize = 17.sp) }
+                if (sameName) {
+                    Text(
+                        stringResource(R.string.names_differ),
+                        fontFamily = Fonts.sans,
+                        fontSize = 15.sp,
+                        color = theme.accentText
+                    )
+                }
                 if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_game)) }
             }
         }

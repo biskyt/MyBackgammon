@@ -11,3 +11,5 @@
 - Choose the Classic look or Navy and turquoise.
 - The game works on foldable phones, open or closed and held sideways.
 - The match in play is kept when you close the app.
+- See the stats of each match, of each pair of players, and of all players.
+- Clear the stats from the Stats screen.

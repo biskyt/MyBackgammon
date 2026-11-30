@@ -79,6 +79,10 @@ fun GameScreen(vm: GameViewModel, match: MatchState, picked: Target?, look: Look
             facing = side,
             look = look,
             onLook = vm::setLook,
+            onStats = {
+                menuFrom = null
+                vm.showStats(side)
+            },
             onNewMatch = {
                 menuFrom = null
                 vm.showSetUp()
@@ -131,6 +135,7 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side): PanelIn
             waiting to emptyList()
         }
         is Phase.Over -> resultText(context, match, phase, side) to listOf(
+            PanelButton(context.getString(R.string.stats_title)) { vm.showStats(side) },
             if (match.winner == null) {
                 button(Action.NEXT_GAME, R.string.button_next_game, primary = true)
             } else {

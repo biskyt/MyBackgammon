@@ -3,21 +3,54 @@ package com.biskyt.mybackgammon.data
 import android.content.Context
 import android.util.AtomicFile
 import androidx.core.content.edit
+import androidx.core.util.readText
+import androidx.core.util.writeText
 import com.biskyt.mybackgammon.core.MatchState
+import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.ui.theme.Look
 import java.io.File
-import java.io.FileOutputStream
+import java.io.FileNotFoundException
 import java.io.IOException
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
-/** Keeps the match in play in one file, so a fold, a turn of the phone or a closed app does not lose it. */
+/**
+ * Keeps the match in play and the stats, each in a file of its own, so a fold, a turn of the phone or a closed app
+ * does not lose them.
+ */
 class MatchStore(dir: File) {
-    private val file = AtomicFile(File(dir, "match.json"))
-    private val json = Json { ignoreUnknownKeys = true }
+    private val match = JsonFile(File(dir, "match.json"), MatchState.serializer())
+    private val stats = JsonFile(File(dir, "stats.json"), StatsBook.serializer())
 
     /** The saved match, or null when there is none (or the file cannot be read). */
-    fun load(): MatchState? = try {
-        if (file.baseFile.exists()) json.decodeFromString(MatchState.serializer(), file.readFully().decodeToString()) else null
+    fun load(): MatchState? = match.load()
+
+    /** Saves [state] in place of the last match; null deletes the saved match. False when the write failed. */
+    fun save(state: MatchState?): Boolean = match.save(state)
+
+    /** The stats, or an empty book when there are none (or the file cannot be read). */
+    fun loadStats(): StatsBook = stats.load() ?: StatsBook()
+
+    /** Saves [book]. False when the write failed. */
+    fun saveStats(book: StatsBook): Boolean = stats.save(book)
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+/** One value in a JSON file. A write is whole or not at all. */
+private class JsonFile<T : Any>(private val path: File, private val serializer: KSerializer<T>) {
+    private val file = AtomicFile(path)
+
+    /**
+     * The saved value, or null when there is none. A file that cannot be read (damaged, or from a newer version) gives
+     * null, and is kept beside it as `<name>.bad`, so the next save does not write over what it holds.
+     */
+    @Suppress("SwallowedException") // No file is not an error: nothing was saved yet.
+    fun load(): T? = try {
+        // AtomicFile's own read: it also brings back the copy that a write cut short left behind.
+        json.decodeFromString(serializer, file.readText())
+    } catch (e: FileNotFoundException) {
+        null
     } catch (e: IOException) {
         unreadable(e)
     } catch (e: IllegalArgumentException) {
@@ -25,24 +58,24 @@ class MatchStore(dir: File) {
         unreadable(e)
     }
 
-    /** A match file that cannot be read (damaged, or from a newer version) is left alone: a new match starts. */
-    private fun unreadable(e: Exception): MatchState? = null.also { System.err.println("MatchStore: cannot read the match: $e") }
+    private fun unreadable(e: Exception): T? {
+        System.err.println("MatchStore: cannot read ${path.name}, kept as ${path.name}.bad: $e")
+        path.renameTo(File(path.parentFile, "${path.name}.bad"))
+        return null
+    }
 
-    /** Saves [match] in place of the last one; null deletes the saved match. A write is whole or not at all. */
-    fun save(match: MatchState?) {
-        if (match == null) {
+    /** Saves [value] in place of the last one; null deletes the file. False when the write failed (a full disk). */
+    fun save(value: T?): Boolean {
+        if (value == null) {
             file.delete()
-            return
+            return true
         }
-        // A save that fails (a full disk) keeps the last saved match, and the game goes on.
-        var out: FileOutputStream? = null
-        try {
-            out = file.startWrite()
-            out.write(json.encodeToString(MatchState.serializer(), match).encodeToByteArray())
-            file.finishWrite(out)
+        return try {
+            file.writeText(json.encodeToString(serializer, value))
+            true
         } catch (e: IOException) {
-            out?.let(file::failWrite)
-            System.err.println("MatchStore: cannot save the match: $e")
+            System.err.println("MatchStore: cannot save ${path.name}: $e")
+            false
         }
     }
 }

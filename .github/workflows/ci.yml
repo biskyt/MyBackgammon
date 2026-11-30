@@ -1,7 +1,7 @@
 name: CI
 
 # On pull requests only, as in the sister apps: a merge commit has the code that its PR tested. A branch push without a
-# PR runs nothing. Also by hand from the Actions tab, which saves the caches when it runs on main.
+# PR runs nothing. Also by hand from the Actions tab. The release run on main saves the caches that these runs read.
 on:
   pull_request:
   workflow_dispatch:
@@ -28,8 +28,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      # Robolectric fetches its Android images (about 250 MB) into ~/.m2 on first use, outside Gradle's cache. Saved
-      # from main only (as setup-gradle does), where every branch and release.yml can read it.
+      # Robolectric fetches its Android images (about 250 MB) into ~/.m2 on first use, outside Gradle's cache. The
+      # release run on main saves them (as setup-gradle does), where every branch can read them.
       - name: Robolectric cache key
         id: robolectric
         run: echo "key=$(.github/scripts/robolectric-cache-key.sh)" >> "$GITHUB_OUTPUT"
@@ -47,11 +47,6 @@ jobs:
       - name: Unit, Robolectric and UI tests (records screenshots)
         run: ./gradlew :core:test :app:recordRoborazziDebug koverXmlReport
 
-      - uses: actions/cache/save@v4
-        if: github.ref == 'refs/heads/main' && steps.robolectric-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric.outputs.key }}
 
       - uses: actions/upload-artifact@v6
         if: always()
