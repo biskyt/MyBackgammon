@@ -14,7 +14,8 @@ See also:
 ## Standing instructions from the owner
 - **Write in plain English.** Use the `plain-english` skill (`.claude/skills/plain-english/SKILL.md`) for all documentation, code comments that explain behaviour, commit messages, PR descriptions and release notes.
 - **Run `/simplify` and `/code-review` before every commit.** Apply their findings, or note why one is skipped.
-- **No test APKs unless asked.** Build a debug APK only when the owner asks for one.
+- **Always build a test APK** (the owner, 2026-11-30, until they say otherwise): after each change, build the debug
+  APK (`./gradlew :app:assembleDebug`, signed with the shared debug key) and send it to the owner in the conversation.
 - **Keep overhead and risk low.** Prefer small, well-tested changes.
 - **Flaky tests must be root-caused and fixed.** Do not re-run CI to get a pass. Never skip, disable or quarantine a test.
 - **Long waits (CI, test loops, agents) go in the background.**
