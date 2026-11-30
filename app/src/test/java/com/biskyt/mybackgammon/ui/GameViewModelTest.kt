@@ -9,6 +9,7 @@ import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.board
+import com.biskyt.mybackgammon.core.mv
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
@@ -17,6 +18,7 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,5 +183,31 @@ class GameViewModelTest {
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
         assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
         assertEquals(Phase.ToRoll, vm.state.value.match!!.game.phase)
+    }
+
+    @Test
+    fun `a tap on the player's own checker that cannot move shakes it`() {
+        // White rolled 6 and 5. The checkers on 6 cannot move: 1 and 0 are not open (Black holds 1, and White cannot bear off).
+        MatchStore(dir).save(Matches.start("Ann", "Bob", 5, FixedDice(6, 5)))
+        val again = vm()
+        again.tap(Target.Point(6))
+        val refused = again.state.value.refused
+        assertEquals(Target.Point(6), refused?.target)
+        assertNull(again.state.value.picked)
+        again.tap(Target.Point(12)) // Black's checker: no shake
+        assertEquals(refused, again.state.value.refused)
+        again.tap(Target.Point(6)) // again: a new shake
+        assertNotEquals(refused?.id, again.state.value.refused?.id)
+    }
+
+    @Test
+    fun `a play keeps its moves for the board, an undo does not`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.tap(Target.Point(13))
+        vm.tap(Target.Point(9))
+        assertEquals(Play(Side.WHITE, listOf(mv(13, 10, 3), mv(10, 9, 1))), vm.state.value.lastPlay)
+        vm.undo()
+        assertNull(vm.state.value.lastPlay)
     }
 }

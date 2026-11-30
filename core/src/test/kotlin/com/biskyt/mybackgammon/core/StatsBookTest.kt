@@ -63,6 +63,8 @@ class StatsBookTest {
     fun `pips for each roll and the share of each face`() {
         val stats = SideStats().rolled(listOf(6, 6)).rolled(listOf(3, 1))
         assertEquals(14.0, stats.pipsPerRoll, 0.0)
+        assertEquals(24, stats.doublePips) // only the 6-6
+        assertEquals(24, (stats + stats).doublePips / 2)
         assertEquals(50, stats.facePercent(6))
         assertEquals(25, stats.facePercent(3))
         assertEquals(0, SideStats().facePercent(1))

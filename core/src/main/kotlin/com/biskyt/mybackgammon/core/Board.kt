@@ -56,6 +56,13 @@ data class Board(
 
     fun off(side: Side): Int = if (side == Side.WHITE) whiteOff else blackOff
 
+    /** How many of [side]'s checkers are at board number [n]: a point, or [side]'s bar or off (see [Side]). */
+    fun held(side: Side, n: Int): Int = when (n) {
+        side.barPoint -> bar(side)
+        side.offPoint -> off(side)
+        else -> count(side, n)
+    }
+
     /** The pips [side] must still move to bear off every checker: the "points left" each player sees. */
     fun pipCount(side: Side): Int = (1..POINTS).sumOf { side.distanceHome(it) * count(side, it) } + bar(side) * BAR_PIPS
 

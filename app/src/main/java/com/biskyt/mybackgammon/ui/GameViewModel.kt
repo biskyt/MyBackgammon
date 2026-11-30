@@ -6,7 +6,9 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.DiceRoller
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
+import com.biskyt.mybackgammon.core.Move
 import com.biskyt.mybackgammon.core.Phase
+import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
@@ -36,7 +38,15 @@ data class UiState(
     val statsUpsideDown: Boolean? = null,
     val undo: List<MatchState> = emptyList(),
     val options: BoardOptions = BoardOptions(),
+    val lastPlay: Play? = null,
+    val refused: Refusal? = null,
 )
+
+/** The moves of the last play, in order, by [side]: the board shows the checker going through each point on the way. */
+data class Play(val side: Side, val moves: List<Move>)
+
+/** A tap on the player's own checker at [target] that cannot move now: the board shakes it. [id] tells two taps apart. */
+data class Refusal(val target: Target, val id: Long)
 
 /** The match in play, and what the players do to it. Each change is saved in the background. */
 class GameViewModel(
@@ -53,6 +63,10 @@ class GameViewModel(
     // A note that the match changed. Each save writes the newest match, so notes that wait are merged into one.
     private val changed = Channel<Unit>(Channel.CONFLATED)
     private val saving = Any()
+
+    // Counts the refused taps, so each one is a new shake.
+    // From the clock, so no id comes again after the app restarts (the board keeps the last id it shook).
+    private var refusals = System.currentTimeMillis()
     private var savedMatch: MatchState? = _state.value.match
     private var savedStats: StatsBook = _state.value.stats
 
@@ -157,8 +171,19 @@ class GameViewModel(
     /** Picks up the checker at [target] if it can move now; else puts down the one picked up. */
     private fun pick(target: Target?) {
         val match = _state.value.match ?: return
-        val canPick = target != null && Matches.canMoveFrom(match, target.numberFor(match.game.turn))
-        _state.update { it.copy(picked = if (canPick) target else null) }
+        val side = match.game.turn
+        val canPick = target != null && Matches.canMoveFrom(match, target.numberFor(side))
+        // The player's own checker that cannot move: a shake says that the tap was seen.
+        val refused = target.takeIf {
+            !canPick &&
+                it != null &&
+                it != Target.Off &&
+                match.game.phase is Phase.Moving &&
+                match.game.board.held(side, it.numberFor(side)) > 0
+        }
+        _state.update {
+            it.copy(picked = if (canPick) target else null, refused = refused?.let { t -> Refusal(t, ++refusals) } ?: it.refused)
+        }
     }
 
     /**
@@ -169,9 +194,10 @@ class GameViewModel(
         val match = _state.value.match ?: return false
         val picked = _state.value.picked ?: return false
         val side = match.game.turn
-        val next = Matches.play(match, picked.numberFor(side), target.numberFor(side)) ?: return false
+        val path = Matches.pathTo(match, picked.numberFor(side), target.numberFor(side)) ?: return false
+        val next = Matches.play(match, path)
         // A game that ended is in the stats: it cannot be taken back.
-        setMatch(next, undo = if (next.game.phase is Phase.Over) emptyList() else _state.value.undo + match)
+        setMatch(next, undo = if (next.game.phase is Phase.Over) emptyList() else _state.value.undo + match, play = Play(side, path))
         return true
     }
 
@@ -179,8 +205,8 @@ class GameViewModel(
      * Puts [match] in play, with [undo] as the plays to take back (none, unless a play or an undo gives them). The
      * stats take in its finished games. A roll with no legal move passes by itself.
      */
-    private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList()) {
-        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo) }
+    private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList(), play: Play? = null) {
+        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo, lastPlay = play) }
         changed.trySend(Unit)
         passIfNoMove(match)
     }

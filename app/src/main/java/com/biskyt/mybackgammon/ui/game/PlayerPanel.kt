@@ -46,7 +46,7 @@ import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 /** A button in a player's panel. The [primary] one has the accent colour. */
 data class PanelButton(val label: String, val primary: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** What one player's panel shows. [lead] is how far ahead or behind they are in pips. */
+/** What one player's panel shows. [scoreLabel] also says when the game is the Crawford game. */
 data class PanelInfo(
     val side: Side,
     val name: String,
@@ -54,31 +54,26 @@ data class PanelInfo(
     /** True for the player who must act now: their panel has the accent frame and their status the accent colour. */
     val active: Boolean,
     val pips: Int,
-    val lead: String,
-    val leadAccent: Boolean,
     val opponentName: String,
     val opponentPips: Int,
     val scoreLabel: String,
     val score: Int,
-    val gameLine: String,
     val buttons: List<PanelButton>,
 )
 
 /** The sizes of a panel: [compact] is for a short screen, as on a folded phone held sideways. */
 class PanelSizes(compact: Boolean) {
-    val height: Dp = if (compact) 64.dp else 118.dp
-    val padH: Dp = if (compact) 14.dp else 24.dp
-    val gap: Dp = if (compact) 16.dp else 24.dp
-    val chip: Dp = if (compact) 26.dp else 38.dp
-    val name: TextUnit = if (compact) 19.sp else 26.sp
-    val status: TextUnit = if (compact) 13.sp else 15.sp
-    val label: TextUnit = if (compact) 10.sp else 12.sp
-    val pips: TextUnit = if (compact) 28.sp else 44.sp
-    val opponentPips: TextUnit = if (compact) 19.sp else 28.sp
-    val small: TextUnit = if (compact) 12.sp else 14.sp
-    val button: Dp = if (compact) 40.dp else 48.dp
-    val showSmallLines: Boolean = !compact
-    val statusLines: Int = if (compact) 1 else 2
+    // About 40% lower than the first panels (the owner, 2026-11-30: a bigger board, panels up to 50% smaller).
+    val height: Dp = if (compact) 44.dp else 70.dp
+    val padH: Dp = if (compact) 12.dp else 18.dp
+    val gap: Dp = if (compact) 14.dp else 20.dp
+    val chip: Dp = if (compact) 20.dp else 28.dp
+    val name: TextUnit = if (compact) 16.sp else 20.sp
+    val status: TextUnit = if (compact) 12.sp else 14.sp
+    val label: TextUnit = if (compact) 9.sp else 10.sp
+    val pips: TextUnit = if (compact) 22.sp else 30.sp
+    val opponentPips: TextUnit = if (compact) 15.sp else 20.sp
+    val button: Dp = if (compact) 34.dp else 40.dp
 }
 
 /**
@@ -120,7 +115,7 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = sizes.status,
                     color = if (active) theme.accentText else theme.muted,
-                    maxLines = sizes.statusLines,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -129,18 +124,14 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
             Figure(
                 label = stringResource(R.string.pips_left),
                 value = "${info.pips}",
-                line = info.lead.takeIf { sizes.showSmallLines },
-                lineAccent = info.leadAccent,
                 valueSize = sizes.pips,
                 sizes = sizes,
-                modifier = Modifier.widthIn(min = if (sizes.showSmallLines) 92.dp else 72.dp),
+                modifier = Modifier.widthIn(min = 72.dp),
             )
             Box(Modifier.width(1.dp).height(sizes.height * 0.55f).background(Color.White.copy(alpha = 0.12f)))
             Figure(
                 label = info.opponentName.uppercase(),
                 value = "${info.opponentPips}",
-                line = stringResource(R.string.opponent_pips).takeIf { sizes.showSmallLines },
-                lineAccent = false,
                 valueSize = sizes.opponentPips,
                 valueColour = theme.opponentPips,
                 sizes = sizes,
@@ -150,11 +141,9 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
         Figure(
             label = info.scoreLabel,
             value = "${info.score}",
-            line = info.gameLine.takeIf { sizes.showSmallLines },
-            lineAccent = false,
             valueSize = sizes.pips,
             sizes = sizes,
-            modifier = Modifier.widthIn(min = if (sizes.showSmallLines) 88.dp else 64.dp),
+            modifier = Modifier.widthIn(min = 64.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(sizes.button, theme, onMenu)
@@ -167,15 +156,13 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
 private fun Figure(
     label: String,
     value: String,
-    line: String?,
-    lineAccent: Boolean,
     valueSize: TextUnit,
     sizes: PanelSizes,
     modifier: Modifier = Modifier,
     valueColour: Color = LocalBoardTheme.current.text,
 ) {
     val theme = LocalBoardTheme.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
             label,
             fontFamily = Fonts.sans,
@@ -187,16 +174,6 @@ private fun Figure(
             overflow = TextOverflow.Ellipsis,
         )
         Text(value, fontFamily = Fonts.serif, fontSize = valueSize, lineHeight = valueSize, color = valueColour)
-        if (line != null) {
-            Text(
-                line,
-                fontFamily = Fonts.sans,
-                fontWeight = if (lineAccent) FontWeight.SemiBold else FontWeight.Normal,
-                fontSize = sizes.small,
-                color = if (lineAccent) theme.accentText else theme.muted,
-                maxLines = 1,
-            )
-        }
     }
 }
 

@@ -58,9 +58,19 @@ See also:
 - **Direction:** White plays anticlockwise (home bottom right, the default) or clockwise (home bottom left), on the
   New match screen and in the menu (`BoardOptions.whiteClockwise`). `BoardLayout(clockwise = true)` is the mirror image.
 - **Dice** tumble for 0.7 s after a roll. This is only a picture: the roll is made first.
-- **Landing:** each checker that a play (or an undo) moved flies from where it was to where it lands, in 0.32 s
-  (`ui/game/Flight.kt`). A hit checker flies to the bar, and a dragged checker flies from the finger. A new game or
-  match does not fly (`gameKey`).
+- **Landing** (`ui/game/Flight.kt`, the owner, 2026-11-30): each checker that a play (or an undo) moved flies to where
+  it lands, 0.26 s for each point. A play goes through each point on the way (`UiState.lastPlay`). A hit is a stomp:
+  the checker speeds down onto the blot, a gold shock ring and dust spread, and the board shakes. The blot waits for
+  the stomp, then flies to the bar. A dragged checker flies from the finger. A new game or match does not fly.
+- **Win banner** (`WinBanner`): "Toby wins a gammon!" with the points (or the match score) springs up in the middle
+  of the board with gold sparks, facing the winner.
+- **Refused tap:** a tap on the player's own checker that cannot move shakes it (`UiState.refused`).
+- **Dice** are 1.35 checkers wide, with a bevel and sunken spots. They show other faces only in the first 60% of the
+  tumble, so they always settle on the roll (`faceShown`, `DiceFaceTest`).
+- **Panels** are 70 dp high (44 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
+  length in the Crawford game.
+- **Contrast:** white checkers have a dark rim and black ones a light rim. The Classic look's light points are bone,
+  darker than the white checkers.
 - **The panel of the player who must act now** always has the accent frame, also while they move.
 - **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a pulsing gold ring and glow.
 - **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.

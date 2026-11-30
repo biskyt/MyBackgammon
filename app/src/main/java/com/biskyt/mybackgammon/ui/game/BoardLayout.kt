@@ -13,6 +13,15 @@ sealed interface Target {
 
     data object Off : Target
 
+    companion object {
+        /** The place of board number [n] for [side]'s moves: its bar, its off, or a point. */
+        fun of(side: Side, n: Int): Target = when (n) {
+            side.barPoint -> Bar
+            side.offPoint -> Off
+            else -> Point(n)
+        }
+    }
+
     /** This place in the board numbers that [side]'s moves use: its bar and its off are numbers of their own. */
     fun numberFor(side: Side): Int = when (this) {
         is Point -> number
@@ -163,7 +172,7 @@ class BoardLayout(val width: Float, val height: Float, val clockwise: Boolean = 
     fun diceCentre(side: Side): Offset = if (side == Side.WHITE) homeField.center else outerField.center
 
     /** The die's size. */
-    val die: Float get() = checker * 1.05f
+    val die: Float get() = checker * 1.35f
 
     /** The place under [at], or null when it is on none (the frame or the middle of a field between the rows). */
     fun targetAt(at: Offset): Target? = when {
