@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">MyBackgammon</string>
+    <string name="board_description">Backgammon board</string>
+
+    <!-- The player panels -->
+    <string name="pips_left">PIPS LEFT</string>
+    <string name="opponent_pips">pips left</string>
+    <plurals name="pips_ahead">
+        <item quantity="one">%1$d ahead</item>
+        <item quantity="other">%1$d ahead</item>
+    </plurals>
+    <plurals name="pips_behind">
+        <item quantity="one">%1$d behind</item>
+        <item quantity="other">%1$d behind</item>
+    </plurals>
+    <string name="pips_level">Level</string>
+    <string name="match_to">MATCH TO %1$d</string>
+    <string name="match_unlimited">UNLIMITED</string>
+    <string name="game_number">Game %1$d</string>
+    <string name="game_number_crawford">Game %1$d · Crawford</string>
+    <string name="menu">Menu</string>
+
+    <string name="status_to_roll">Your turn</string>
+    <string name="status_rolled" tools:ignore="PluralsCandidate">Your turn · rolled %1$d and %2$d</string>
+    <string name="status_no_moves" tools:ignore="PluralsCandidate">No moves with %1$d and %2$d</string>
+    <string name="status_waiting">Waiting for %1$s</string>
+    <string name="status_double_offered">%1$s doubles to %2$d</string>
+    <string name="status_waiting_answer">Waiting for %1$s to answer</string>
+
+    <string name="result_you_win">You win</string>
+    <string name="result_you_win_gammon">You win a gammon</string>
+    <string name="result_you_win_backgammon">You win a backgammon</string>
+    <string name="result_they_win">%1$s wins</string>
+    <string name="result_they_win_gammon">%1$s wins a gammon</string>
+    <string name="result_they_win_backgammon">%1$s wins a backgammon</string>
+    <string name="result_you_win_match">You win the match</string>
+    <string name="result_they_win_match">%1$s wins the match</string>
+    <plurals name="result_points">
+        <item quantity="one">%1$s · %2$d point</item>
+        <item quantity="other">%1$s · %2$d points</item>
+    </plurals>
+
+    <string name="button_roll">Roll</string>
+    <string name="button_double">Double</string>
+    <string name="button_take">Take</string>
+    <string name="button_drop">Drop</string>
+    <string name="button_undo">Undo</string>
+    <string name="button_done">Done</string>
+    <string name="button_next_game">Next game</string>
+    <string name="button_new_match">New match</string>
+
+    <!-- The menu -->
+    <string name="menu_look">Look</string>
+    <string name="menu_close">Close</string>
+    <string name="menu_new_match_question">Start a new match? The match in play ends.</string>
+    <string name="menu_keep_playing">Keep playing</string>
+
+    <!-- New match -->
+    <string name="new_match_title">New match</string>
+    <string name="name_white">White player</string>
+    <string name="name_black">Black player</string>
+    <string name="default_white">White</string>
+    <string name="default_black">Black</string>
+    <string name="match_length">Match length</string>
+    <string name="length_unlimited">Unlimited</string>
+    <string name="look_classic">Classic</string>
+    <string name="look_navy">Navy and turquoise</string>
+    <string name="start">Start</string>
+    <string name="back_to_game">Back to the game</string>
+
+    <!-- A narrow screen held upright -->
+    <string name="turn_phone">Turn your phone sideways</string>
+    <string name="turn_phone_detail">The board needs a wide screen. Open your phone, or turn it on its side.</string>
+</resources>

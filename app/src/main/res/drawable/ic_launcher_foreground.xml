@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A red point and a white point, with a black checker and a white checker in front. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFC9402F" android:pathData="M28,26 L46,26 L37,70 Z" />
+    <path android:fillColor="#FFF1ECE3" android:pathData="M62,26 L80,26 L71,70 Z" />
+    <path android:fillColor="#FF0B0B0B" android:strokeColor="#40FFFFFF" android:strokeWidth="1"
+        android:pathData="M44,72 m-13,0 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
+    <path android:fillColor="#FFF4F1EB" android:strokeColor="#40000000" android:strokeWidth="1"
+        android:pathData="M66,72 m-13,0 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
+</vector>
