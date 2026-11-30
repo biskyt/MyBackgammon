@@ -88,6 +88,11 @@ class Settings(context: Context) {
         get() = Look.entries.firstOrNull { it.name == prefs.getString(LOOK, null) } ?: Look.CLASSIC
         set(value) = prefs.edit { putString(LOOK, value.name) }
 
+    /** White plays clockwise (home at the bottom left), not anticlockwise (home at the bottom right, the default). */
+    var whiteClockwise: Boolean
+        get() = prefs.getBoolean(CLOCKWISE, false)
+        set(value) = prefs.edit { putBoolean(CLOCKWISE, value) }
+
     val lastWhite: String? get() = prefs.getString(WHITE, null)
     val lastBlack: String? get() = prefs.getString(BLACK, null)
     val lastLength: Int get() = prefs.getInt(LENGTH, DEFAULT_LENGTH)
@@ -102,6 +107,7 @@ class Settings(context: Context) {
 
     private companion object {
         const val LOOK = "look"
+        const val CLOCKWISE = "white_clockwise"
         const val WHITE = "white"
         const val BLACK = "black"
         const val LENGTH = "length"

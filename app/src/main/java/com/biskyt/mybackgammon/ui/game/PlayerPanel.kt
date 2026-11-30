@@ -51,7 +51,8 @@ data class PanelInfo(
     val side: Side,
     val name: String,
     val status: String,
-    val statusAccent: Boolean,
+    /** True for the player who must act now: their panel has the accent frame and their status the accent colour. */
+    val active: Boolean,
     val pips: Int,
     val lead: String,
     val leadAccent: Boolean,
@@ -89,7 +90,7 @@ class PanelSizes(compact: Boolean) {
 fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier: Modifier = Modifier) {
     val theme = LocalBoardTheme.current
     val shape = RoundedCornerShape(16.dp)
-    val active = info.buttons.any { it.enabled }
+    val active = info.active
     Row(
         modifier
             .fillMaxWidth()
@@ -116,9 +117,9 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
                 Text(
                     info.status,
                     fontFamily = Fonts.sans,
-                    fontWeight = if (info.statusAccent) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = sizes.status,
-                    color = if (info.statusAccent) theme.accentText else theme.muted,
+                    color = if (active) theme.accentText else theme.muted,
                     maxLines = sizes.statusLines,
                     overflow = TextOverflow.Ellipsis,
                 )

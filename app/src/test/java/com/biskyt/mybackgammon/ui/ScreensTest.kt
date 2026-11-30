@@ -47,6 +47,13 @@ class ScreensTest {
     fun `open, navy and turquoise`() = shoot("fold-open-navy", Look.NAVY)
 
     @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `open, White plays clockwise`() {
+        settings.whiteClockwise = true
+        shoot("fold-open-clockwise", Look.CLASSIC)
+    }
+
+    @Test
     @Config(qualifiers = COVER_SIDEWAYS)
     fun `folded and sideways`() = shoot("cover-sideways-classic", Look.CLASSIC)
 
@@ -78,7 +85,6 @@ class ScreensTest {
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
         vm.tap(Target.Point(5))
-        vm.act(Action.END_TURN)
         vm.act(Action.DOUBLE)
         vm.act(Action.DROP)
         vm.showStats(Side.WHITE)

@@ -46,12 +46,14 @@
     <string name="button_take">Take</string>
     <string name="button_drop">Drop</string>
     <string name="button_undo">Undo</string>
-    <string name="button_done">Done</string>
     <string name="button_next_game">Next game</string>
     <string name="button_new_match">New match</string>
 
     <!-- The menu -->
     <string name="menu_look">Look</string>
+    <string name="direction_title">White plays</string>
+    <string name="direction_anticlockwise">Anticlockwise (home bottom right)</string>
+    <string name="direction_clockwise">Clockwise (home bottom left)</string>
     <string name="menu_close">Close</string>
     <string name="menu_new_match_question">Start a new match? The match in play ends.</string>
     <string name="menu_keep_playing">Keep playing</string>

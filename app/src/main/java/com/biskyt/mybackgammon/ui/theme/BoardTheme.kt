@@ -43,7 +43,7 @@ data class BoardTheme(
     val diePip: Color,
     val cubeText: Color,
     val shadow: Color,
-    /** The ring round a checker the player has picked up. */
+    /** The ring and glow round a checker the player has picked up: gold, clear on every board and checker. */
     val pickedRing: Color,
 ) {
     // The parts that every look shares: the dark screen and panels, and the checkers.
@@ -78,7 +78,7 @@ data class BoardTheme(
             diePip = Color(0xFF111111),
             cubeText = Color(0xFF1A1A1A),
             shadow = Color(0x99000000),
-            pickedRing = Color(0xD9FFFFFF),
+            pickedRing = Color(0xFFF5C542),
         )
 
         val navy = BoardTheme(
@@ -96,7 +96,7 @@ data class BoardTheme(
             diePip = Color(0xFF142844),
             cubeText = Color(0xFF1B3354),
             shadow = Color(0x73172C48),
-            pickedRing = Color(0xFF1B3354),
+            pickedRing = Color(0xFFF5C542),
         )
 
         fun of(look: Look): BoardTheme = if (look == Look.CLASSIC) classic else navy

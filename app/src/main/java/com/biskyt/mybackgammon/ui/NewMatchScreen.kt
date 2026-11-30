@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Totals
+import com.biskyt.mybackgammon.ui.game.DirectionChoice
 import com.biskyt.mybackgammon.ui.game.LookChoice
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
@@ -52,6 +53,8 @@ fun NewMatchScreen(
     lastLength: Int,
     look: Look,
     onLook: (Look) -> Unit,
+    clockwise: Boolean,
+    onClockwise: (Boolean) -> Unit,
     onStart: (white: String, black: String, length: Int) -> Unit,
     onBack: (() -> Unit)?,
 ) {
@@ -91,6 +94,8 @@ fun NewMatchScreen(
             }
             Label(stringResource(R.string.menu_look))
             LookChoice(look, onLook)
+            Label(stringResource(R.string.direction_title))
+            DirectionChoice(clockwise, onClockwise)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val whiteName = white.trim().ifEmpty { defaultWhite }
                 val blackName = black.trim().ifEmpty { defaultBlack }

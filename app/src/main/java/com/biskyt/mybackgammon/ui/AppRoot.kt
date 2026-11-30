@@ -53,10 +53,12 @@ fun AppRoot(vm: GameViewModel) {
                     lastLength = vm.lastLength,
                     look = state.look,
                     onLook = vm::setLook,
+                    clockwise = state.whiteClockwise,
+                    onClockwise = vm::setWhiteClockwise,
                     onStart = vm::newMatch,
                     onBack = if (match != null) vm::cancelSetUp else null,
                 )
-                else -> GameScreen(vm, match, state.picked, state.look)
+                else -> GameScreen(vm, match, state)
             }
         }
     }

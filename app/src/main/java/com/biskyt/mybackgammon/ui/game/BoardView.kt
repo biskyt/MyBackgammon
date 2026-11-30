@@ -1,19 +1,39 @@
 package com.biskyt.mybackgammon.ui.game
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,13 +43,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -38,6 +62,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.biskyt.mybackgammon.R
@@ -49,6 +74,9 @@ import com.biskyt.mybackgammon.ui.theme.BoardTheme
 import com.biskyt.mybackgammon.ui.theme.CheckerColours
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** The test tag of the board. */
 const val BOARD_TAG = "board"
@@ -58,18 +86,23 @@ val Side.facing: Float get() = if (this == Side.WHITE) 0f else 180f
 
 /**
  * The board, drawn with depth: a raised frame, sunken playing fields and trays, shaded points, and checkers, dice and
- * cube with shadows. No point shows where a checker can go. The [picked] checker is lifted, with a ring.
+ * cube with shadows. No point shows where a checker can go. The [picked] checker is lifted, with a pulsing gold ring.
+ * A new roll's dice tumble before they settle. The Undo button is in the middle of the tray, for both players.
  *
- * The frame, the fields and the points are drawn from a cache, which changes only with the size, the look and the
- * turn: a drag draws again only the checkers, the cube and the dice.
+ * The frame, the fields and the points are drawn from a cache, which changes only with the size, the look, the
+ * direction and the turn: a drag draws again only the checkers, the cube and the dice.
  */
 @Composable
 fun BoardView(
     game: Game,
     picked: Target?,
+    games: Int,
+    clockwise: Boolean,
+    canUndo: Boolean,
     onTap: (Target) -> Unit,
     onDragStart: (Target) -> Unit,
     onDrop: (Target?) -> Unit,
+    onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalBoardTheme.current
@@ -80,16 +113,23 @@ fun BoardView(
     val drop by rememberUpdatedState(onDrop)
     val description = stringResource(R.string.board_description)
     val turn = game.turn
+    val tumble = rememberTumble(game, games)
+    val pulse = rememberPulse(picked != null)
+    // One layout for the taps and the Undo button, made again only when the size or the direction changes.
+    var boardSize by remember { mutableStateOf(IntSize.Zero) }
+    val layout = remember(boardSize, clockwise) { BoardLayout(boardSize.width.toFloat(), boardSize.height.toFloat(), clockwise) }
+    val current by rememberUpdatedState(layout)
     Box(
         modifier
             .testTag(BOARD_TAG)
             .semantics { contentDescription = description }
             .shadow(16.dp, RoundedCornerShape(14.dp))
-            .pointerInput(Unit) { detectTapGestures { at -> layoutOf(size).targetAt(at)?.let(tap) } }
+            .onSizeChanged { boardSize = it }
+            .pointerInput(Unit) { detectTapGestures { at -> current.targetAt(at)?.let(tap) } }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { at ->
-                        layoutOf(size).targetAt(at)?.let(dragStart)
+                        current.targetAt(at)?.let(dragStart)
                         dragAt = at
                     },
                     onDrag = { change, amount ->
@@ -97,7 +137,7 @@ fun BoardView(
                         dragAt = dragAt?.plus(amount)
                     },
                     onDragEnd = {
-                        drop(dragAt?.let { layoutOf(size).targetAt(it) })
+                        drop(dragAt?.let { current.targetAt(it) })
                         dragAt = null
                     },
                     onDragCancel = {
@@ -107,20 +147,97 @@ fun BoardView(
                 )
             }
             .drawWithCache {
-                val painted = paintBoard(BoardLayout(size.width, size.height), theme, turn, measurer)
+                val painted = paintBoard(BoardLayout(size.width, size.height, clockwise), theme, turn, measurer)
                 onDrawBehind { drawBoard(painted, theme, turn) }
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val l = BoardLayout(size.width, size.height)
-            drawCheckers(l, theme, game, picked, dragAt.takeIf { picked != null })
+            val l = BoardLayout(size.width, size.height, clockwise)
+            drawCheckers(l, theme, game, picked)
             drawCube(l, theme, game, measurer)
-            (game.phase as? Phase.Moving)?.let { drawDice(l, theme, turn, it) }
+            (game.phase as? Phase.Moving)?.let { drawDice(l, theme, turn, it, tumble.value) }
+        }
+        // The picked checker in a layer of its own: its pulse and a drag draw only this layer again.
+        if (picked != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val l = BoardLayout(size.width, size.height, clockwise)
+                val at = dragAt ?: liftedFrom(l, game, picked)
+                if (at != null) drawLifted(l, theme, turn, at, pulse.value)
+            }
+        }
+        if (boardSize != IntSize.Zero) {
+            val slot = layout.undoButton
+            val size = with(LocalDensity.current) { slot.size.toDpSize() }
+            UndoButton(canUndo, onUndo, Modifier.offset { IntOffset(slot.left.roundToInt(), slot.top.roundToInt()) }.size(size))
         }
     }
 }
 
-private fun layoutOf(size: IntSize) = BoardLayout(size.width.toFloat(), size.height.toFloat())
+/**
+ * How far a new roll's tumble has gone: 0 at the roll, 1 when the dice have settled. Only a newer roll than any seen
+ * tumbles, and not an older roll that Undo brings back. [games] is the number of
+ * finished games, so the count of rolls grows across games too.
+ */
+@Composable
+private fun rememberTumble(game: Game, games: Int): State<Float> {
+    val roll = games.toLong() * ROLLS_A_GAME + game.stats.white.rolls + game.stats.black.rolls
+    val tumble = remember { Animatable(1f) }
+    // A roll with no move made yet still tumbles when the board first shows it (the opening roll of a new match).
+    val newest = remember { longArrayOf(if ((game.phase as? Phase.Moving)?.made?.isEmpty() == true) roll - 1 else roll) }
+    LaunchedEffect(roll) {
+        if (roll > newest[0] && game.phase is Phase.Moving) {
+            newest[0] = roll
+            tumble.snapTo(0f)
+            tumble.animateTo(1f, tween(TUMBLE_MS, easing = LinearOutSlowInEasing))
+        }
+    }
+    return tumble.asState()
+}
+
+/** More rolls than any one game has, to keep the count of rolls growing from game to game. */
+private const val ROLLS_A_GAME = 100_000L
+
+private const val TUMBLE_MS = 700
+
+/** A beat from 0 to 1 and back, while a checker is picked up; 0 when none is. */
+@Composable
+private fun rememberPulse(on: Boolean): State<Float> {
+    if (!on) return remember { mutableFloatStateOf(0f) }
+    val beat = rememberInfiniteTransition(label = "pulse")
+    return beat.animateFloat(0f, 1f, infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse), label = "pulse")
+}
+
+private const val PULSE_MS = 700
+
+/** A round Undo button with a turning-back arrow, for both players: it reads the same from either side. */
+@Composable
+private fun UndoButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val theme = LocalBoardTheme.current
+    val label = stringResource(R.string.button_undo)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .fillMaxSize(0.92f)
+                .aspectRatio(1f)
+                .alpha(if (enabled) 1f else 0.35f)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(theme.button.vertical())
+                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
+        ) {
+            val r = size.minDimension * 0.26f
+            val stroke = Stroke(size.minDimension * 0.07f, cap = StrokeCap.Round)
+            drawArc(theme.text, 200f, 250f, false, center - Offset(r, r), Size(2 * r, 2 * r), style = stroke)
+            // The arrow head at the arc's start, pointing back the way the arc came.
+            val start = center + Offset(r * cos(Math.toRadians(200.0)).toFloat(), r * sin(Math.toRadians(200.0)).toFloat())
+            val head = size.minDimension * 0.12f
+            drawLine(theme.text, start, start + Offset(0f, -head), stroke.width, StrokeCap.Round)
+            drawLine(theme.text, start, start + Offset(head, -head * 0.1f), stroke.width, StrokeCap.Round)
+        }
+    }
+}
 
 /** The parts of the board that a move does not change: each point's shape and shading, and its number. */
 private class PaintedBoard(
@@ -157,8 +274,8 @@ private fun DrawScope.drawBoard(painted: PaintedBoard, theme: BoardTheme, turn: 
     val corner = CornerRadius(14.dp.toPx())
     drawRoundRect(theme.frame.vertical(), cornerRadius = corner)
     drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(0f, 1.dp.toPx()), Size(size.width, 2.dp.toPx()), corner)
-    drawSunken(l.leftField, theme)
-    drawSunken(l.rightField, theme)
+    drawSunken(l.outerField, theme)
+    drawSunken(l.homeField, theme)
     drawSunken(l.trayHalf(Side.BLACK), theme)
     drawSunken(l.trayHalf(Side.WHITE), theme)
     drawRoundRect(
@@ -199,26 +316,20 @@ private fun DrawScope.drawSunken(r: Rect, theme: BoardTheme) {
     drawRoundRect(Color.White.copy(alpha = 0.07f), Offset(r.left, r.bottom - 1.dp.toPx()), Size(r.width, 1.dp.toPx()))
 }
 
-private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game, picked: Target?, dragAt: Offset?) {
+private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game, picked: Target?) {
     val board = game.board
     val radius = l.checker / 2
-    var liftedAt: Offset? = null
     for (point in 1..Board.POINTS) {
         val side = if (board.points[point - 1] > 0) Side.WHITE else Side.BLACK
         val count = board.count(side, point)
-        val pickedHere = picked == Target.Point(point)
-        for (i in 0 until count) {
-            val centre = l.checkerCentre(point, i, count)
-            if (pickedHere && i == count - 1) liftedAt = centre else drawChecker(centre, radius, theme.checker(side), theme)
-        }
+        // The picked checker (the top one) is drawn lifted, in its own layer: see [drawLifted].
+        val shown = if (picked == Target.Point(point)) count - 1 else count
+        for (i in 0 until shown) drawChecker(l.checkerCentre(point, i, count), radius, theme.checker(side), theme)
     }
     for (side in Side.entries) {
         val count = board.bar(side)
-        for (i in 0 until count) {
-            val centre = l.barCentre(side, i)
-            val lifted = picked == Target.Bar && side == game.turn && i == count - 1
-            if (lifted) liftedAt = centre else drawChecker(centre, radius, theme.checker(side), theme)
-        }
+        val shown = if (picked == Target.Bar && side == game.turn) count - 1 else count
+        for (i in 0 until shown) drawChecker(l.barCentre(side, i), radius, theme.checker(side), theme)
         val c = theme.checker(side)
         for (i in 0 until board.off(side)) {
             val slab = l.offSlab(side, i)
@@ -226,18 +337,38 @@ private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game
             drawRoundRect(brush, slab.topLeft, slab.size, CornerRadius(slab.height / 2))
         }
     }
-    liftedAt?.let { drawChecker(dragAt ?: it, radius * 1.08f, theme.checker(game.turn), theme, lifted = true) }
 }
 
-/** One checker: a shadow under it, a face lit from the top left, a ring, and a thin rim. A lifted one floats higher. */
-internal fun DrawScope.drawChecker(centre: Offset, radius: Float, c: CheckerColours, theme: BoardTheme, lifted: Boolean = false) {
-    val drop = radius * if (lifted) 0.35f else 0.12f
-    drawCircle(theme.shadow.copy(alpha = if (lifted) 0.55f else 0.6f), radius * if (lifted) 1.06f else 1f, centre + Offset(0f, drop))
+/** Where the picked checker is on the board (the top of its point, or of the bar), or null when it is gone. */
+private fun liftedFrom(l: BoardLayout, game: Game, picked: Target): Offset? {
+    val board = game.board
+    return when (picked) {
+        is Target.Point -> board.count(game.turn, picked.number).takeIf { it > 0 }?.let { l.checkerCentre(picked.number, it - 1, it) }
+        Target.Bar -> board.bar(game.turn).takeIf { it > 0 }?.let { l.barCentre(game.turn, it - 1) }
+        Target.Off -> null
+    }
+}
+
+/** The picked checker, lifted at [centre]: a soft gold glow that swells with the [pulse], and a gold ring. */
+private fun DrawScope.drawLifted(l: BoardLayout, theme: BoardTheme, side: Side, centre: Offset, pulse: Float) {
+    val radius = l.checker / 2
+    drawCircle(theme.pickedRing.copy(alpha = 0.18f + 0.22f * pulse), radius * (1.35f + 0.2f * pulse), centre)
+    drawChecker(centre, radius * 1.08f, theme.checker(side), theme, lift = pulse)
+}
+
+/**
+ * One checker: a shadow under it, a face lit from the top left, a ring, and a thin rim. A lifted one ([lift] is the
+ * pulse of its ring, 0 to 1) floats higher, with a gold ring.
+ */
+internal fun DrawScope.drawChecker(centre: Offset, radius: Float, c: CheckerColours, theme: BoardTheme, lift: Float? = null,) {
+    val lifted = lift != null
+    val shadow = theme.shadow.copy(alpha = if (lifted) 0.55f else 0.6f)
+    drawCircle(shadow, radius * if (lifted) 1.06f else 1f, centre + Offset(0f, radius * if (lifted) 0.35f else 0.12f))
     val light = centre + Offset(-radius * 0.3f, -radius * 0.4f)
     drawCircle(Brush.radialGradient(0f to c.light, 0.45f to c.middle, 1f to c.dark, center = light, radius = radius * 1.6f), radius, centre)
     drawCircle(c.rim, radius * 0.6f, centre, style = Stroke(radius * 0.06f))
     drawCircle(c.rim, radius, centre, style = Stroke(1.dp.toPx()))
-    if (lifted) drawCircle(theme.pickedRing, radius + 2.dp.toPx(), centre, style = Stroke(3.dp.toPx()))
+    if (lift != null) drawCircle(theme.pickedRing, radius + (2 + 2 * lift).dp.toPx(), centre, style = Stroke((3 + 1.5f * lift).dp.toPx()))
 }
 
 private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, measurer: TextMeasurer) {
@@ -252,7 +383,7 @@ private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, me
 }
 
 /** The dice in the half of the board on the mover's side. The dice already used are dim. */
-private fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving) {
+private fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving, tumble: Float) {
     val faces = moving.faces
     val used = moving.made.map { it.die }.toMutableList()
     val size = if (faces.size == 4) l.die * 0.8f else l.die
@@ -262,12 +393,17 @@ private fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, mo
     rotate(turn.facing, centre) {
         faces.forEachIndexed { i, face ->
             val alpha = if (used.remove(face)) 0.35f else 1f
-            val topLeft = Offset(centre.x - total / 2 + i * (size + gap), centre.y - size / 2)
-            // Each die lies at a slight angle, as dice do on a real board.
-            rotate(if (i % 2 == 0) -6f else 4f, topLeft + Offset(size / 2, size / 2)) {
+            val home = Offset(centre.x - total / 2 + i * (size + gap), centre.y - size / 2)
+            // While the dice tumble they roll in from the player's side, turn, and show other faces. This is only a
+            // picture: the roll was made before it starts.
+            val left = 1f - tumble
+            val topLeft = home + Offset(0f, size * 2.2f * left * left)
+            val shown = if (tumble < 1f) (face + i + (tumble * TUMBLE_FACES).toInt()) % 6 + 1 else face
+            val turnBy = (if (i % 2 == 0) -6f else 4f) + left * if (i % 2 == 0) 540f else -420f
+            rotate(turnBy, topLeft + Offset(size / 2, size / 2)) {
                 drawBlock(topLeft, size, theme, alpha)
                 val cell = size / 3
-                for (spot in PIPS.getValue(face)) {
+                for (spot in PIPS.getValue(shown)) {
                     drawCircle(
                         theme.diePip,
                         size * 0.09f,
@@ -279,6 +415,9 @@ private fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, mo
         }
     }
 }
+
+/** How many other faces a die shows while it tumbles. */
+private const val TUMBLE_FACES = 9
 
 /** A die or the cube without its marks: a shaded rounded block with a shadow and a darker bottom edge. */
 private fun DrawScope.drawBlock(topLeft: Offset, side: Float, theme: BoardTheme, alpha: Float) {

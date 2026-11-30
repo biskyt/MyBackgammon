@@ -27,8 +27,8 @@ import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.WinKind
 import com.biskyt.mybackgammon.ui.GameViewModel
+import com.biskyt.mybackgammon.ui.UiState
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
-import com.biskyt.mybackgammon.ui.theme.Look
 
 /** The test tags of the two panels. */
 fun panelTag(side: Side) = "panel-${side.name.lowercase()}"
@@ -37,7 +37,7 @@ fun panelTag(side: Side) = "panel-${side.name.lowercase()}"
  * The game, face to face: Black's panel at the top (turned to face them), the board, and White's panel at the bottom.
  */
 @Composable
-fun GameScreen(vm: GameViewModel, match: MatchState, picked: Target?, look: Look) {
+fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
     val theme = LocalBoardTheme.current
     var menuFrom by remember { mutableStateOf<Side?>(null) }
     BoxWithConstraints(
@@ -60,10 +60,14 @@ fun GameScreen(vm: GameViewModel, match: MatchState, picked: Target?, look: Look
             )
             BoardView(
                 game = match.game,
-                picked = picked,
+                picked = state.picked,
+                games = match.history.size,
+                clockwise = state.whiteClockwise,
+                canUndo = state.undo.isNotEmpty(),
                 onTap = vm::tap,
                 onDragStart = vm::dragStart,
                 onDrop = vm::endDrag,
+                onUndo = vm::undo,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             PlayerPanel(
@@ -77,7 +81,9 @@ fun GameScreen(vm: GameViewModel, match: MatchState, picked: Target?, look: Look
     menuFrom?.let { side ->
         GameMenu(
             facing = side,
-            look = look,
+            look = state.look,
+            clockwise = state.whiteClockwise,
+            onClockwise = vm::setWhiteClockwise,
             onLook = vm::setLook,
             onStats = {
                 menuFrom = null
@@ -124,15 +130,10 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side): PanelIn
                 button(Action.TAKE, R.string.button_take, primary = true),
             )
         }
-        is Phase.Moving -> if (myTurn) {
-            val (a, b) = phase.dice
+        // No buttons while a player moves: the moves are made on the board, and the turn ends by itself.
+        is Phase.Moving -> {
             val text = if (Matches.hasNoMove(match)) R.string.status_no_moves else R.string.status_rolled
-            context.getString(text, a, b) to listOf(
-                button(Action.UNDO, R.string.button_undo),
-                button(Action.END_TURN, R.string.button_done, primary = true),
-            )
-        } else {
-            waiting to emptyList()
+            (if (myTurn) context.getString(text, phase.dice[0], phase.dice[1]) else waiting) to emptyList()
         }
         is Phase.Over -> resultText(context, match, phase, side) to listOf(
             PanelButton(context.getString(R.string.stats_title)) { vm.showStats(side) },
@@ -153,7 +154,7 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side): PanelIn
         side = side,
         name = match.name(side),
         status = status,
-        statusAccent = accent,
+        active = accent,
         pips = game.board.pipCount(side),
         lead = when {
             lead > 0 -> context.resources.getQuantityString(R.plurals.pips_ahead, lead, lead)
