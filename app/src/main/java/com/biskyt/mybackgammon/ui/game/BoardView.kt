@@ -134,7 +134,8 @@ fun BoardView(
     val drop by rememberUpdatedState(onDrop)
     val description = stringResource(R.string.board_description)
     val turn = game.turn
-    val tumble = rememberTumble(game, games)
+    val roll = rollNumber(game, games)
+    val tumble = rememberTumble(game, roll)
     val pulse = rememberPulse(picked != null)
     // One layout for the taps, the landings and the Undo button, made again only when the size or the direction changes.
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
@@ -187,8 +188,11 @@ fun BoardView(
         }
         // The dice in a layer of their own: their tumble draws only this layer again.
         (game.phase as? Phase.Moving)?.let { moving ->
+            // Each roll's dice move their own way: the seed is new for each roll, in each match.
+            val seed = roll * 31 + gameKey.hashCode()
+            val motions = remember(seed) { dieMotions(seed, moving.faces.size) }
             Canvas(Modifier.fillMaxSize()) {
-                drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, tumble.value)
+                drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, Rolling(tumble.value, motions))
             }
         }
         // The flying checkers in a layer of their own: the animation draws only this layer again.
@@ -215,12 +219,10 @@ fun BoardView(
 
 /**
  * How far a new roll's tumble has gone: 0 at the roll, 1 when the dice have settled. Only a newer roll than any seen
- * tumbles, and not an older roll that Undo brings back. [games] is the number of
- * finished games, so the count of rolls grows across games too.
+ * tumbles, and not an older roll that Undo brings back. [roll] is the roll's number (see [rollNumber]).
  */
 @Composable
-private fun rememberTumble(game: Game, games: Int): State<Float> {
-    val roll = games.toLong() * ROLLS_A_GAME + game.stats.white.rolls + game.stats.black.rolls
+private fun rememberTumble(game: Game, roll: Long): State<Float> {
     val tumble = remember { Animatable(1f) }
     // A roll with no move made yet still tumbles when the board first shows it (the opening roll of a new match).
     val newest = remember { longArrayOf(if ((game.phase as? Phase.Moving)?.made?.isEmpty() == true) roll - 1 else roll) }
@@ -233,6 +235,9 @@ private fun rememberTumble(game: Game, games: Int): State<Float> {
     }
     return tumble.asState()
 }
+
+/** The number of the roll in [game], counted on from the [games] finished before it, so it grows from game to game. */
+private fun rollNumber(game: Game, games: Int): Long = games.toLong() * ROLLS_A_GAME + game.stats.white.rolls + game.stats.black.rolls
 
 /** The landing in progress ([Landing.flights] empty when none is), and its clock in milliseconds. */
 private class Flying(val landing: Landing, val clock: State<Float>)

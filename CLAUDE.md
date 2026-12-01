@@ -67,10 +67,12 @@ See also:
 - **Win banner** (`WinBanner`): "Toby wins a gammon!" with the points (or the match score) springs up in the middle
   of the board with gold sparks, facing the winner.
 - **Refused tap:** a tap on the player's own checker that cannot move shakes it (`UiState.refused`).
-- **Dice** (`ui/game/Dice.kt`, the owner, 2026-12-01) are cubes drawn in 3D, seen a little from the player's side, so
-  two of their sides show. Each one rolls over its edges from the player's side and stops with the roll on top
-  (`diePose`, `DicePoseTest`), in 1.1 s. This is only a picture: the roll is made first. The spots are a quarter of the
-  face from each edge, and sunk into the face.
+- **Dice** (`ui/game/Dice.kt`, the owner, 2026-12-01) are cubes drawn in 3D, seen nearly from above, as the board
+  is: at rest, the top face shows with only a thin edge of two sides. Each one rolls over its edges from the player's
+  side and stops with the roll on top (`diePose`, `DicePoseTest`), in up to 1.1 s. Each die moves its own way: its
+  heading, its turns, its start and its stop are new for each roll (`dieMotions`, seeded by the roll's number and the
+  game). The two end dice move toward the middle, so their paths do not cross. This is only a picture: the roll is
+  made first, by `SecureDice`. The spots are a quarter of the face from each edge, and sunk into the face.
 - **Panels** are 70 dp high (48 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
   length in the Crawford game.
 - **Contrast:** white checkers have a dark rim and black ones a light rim. The Classic look's light points are bone,
