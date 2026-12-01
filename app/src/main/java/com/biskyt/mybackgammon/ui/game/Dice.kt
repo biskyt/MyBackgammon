@@ -22,6 +22,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /*
  * The dice are cubes drawn in 3D. Each one rolls over its edges from the player's side, and stops with the roll on
@@ -101,47 +102,82 @@ private val FACES = listOf(
 internal const val ROLL_MS = 1100
 
 /**
- * How one die rolls: the quarter turns it rolls over, the small angle it stops at (as real dice do), and how far to one
- * side of its place it starts, in sides.
+ * How one die rolls. It moves toward [heading] (in radians from straight up the screen, clockwise), over [roll] quarter
+ * turns, and stops at a small angle, [twist], as real dice do. It starts at [start] of the roll's time and stops at
+ * [stop], so the dice do not move together.
  */
-private class DieMotion(val roll: Float, val twist: Float, val drift: Float)
+internal class DieMotion(val heading: Float, val roll: Float, val twist: Float, val start: Float, val stop: Float) {
+    /** The way the die moves across the board: up the screen is +y. */
+    val direction = Vec(sin(heading), cos(heading), 0f)
 
-/** Two dice start apart, to each side. */
-private val TWO = listOf(DieMotion(3.4f, -0.1f, -0.5f), DieMotion(4.2f, 0.07f, 0.5f))
-
-/** The four dice of a double are near to each other and to the edges of the field, so they move to the side less. */
-private val FOUR = listOf(
-    DieMotion(3.4f, -0.1f, 0.1f),
-    DieMotion(4.0f, 0.07f, 0.05f),
-    DieMotion(3.7f, 0.05f, -0.05f),
-    DieMotion(3.1f, -0.06f, -0.1f),
-)
-
-private fun motion(index: Int, count: Int): DieMotion = (if (count == 4) FOUR else TWO)[index % count]
-
-/** How far a die turns about its other axis for each side that it moves to the side, in quarter turns. */
-private const val SIDEWAYS_TURNS = 1.4f
+    /** How far this die has rolled at [tumble] of the whole roll: 0 before it starts, 1 when it has stopped. */
+    fun progress(tumble: Float): Float = ((tumble - start) / (stop - start)).coerceIn(0f, 1f)
+}
 
 /**
- * The turn of die [index] of [count] at [tumble] of a roll of [face]. The die rolls forward (up the screen) over its
- * edges, and turns the way that it moves to the side. At 1 it stops with [face] on top.
+ * A motion for each of [count] dice, new for each roll ([seed]). This is only a picture: it has no effect on the roll,
+ * which `SecureDice` made before. The dice at the two ends move toward the middle, so their paths do not cross.
  */
-internal fun diePose(face: Int, index: Int, count: Int, tumble: Float): Spin {
-    val left = 1f - tumble
-    val m = motion(index, count)
-    // A cube that rolls toward +y turns about -x, and one that moves toward +x (its drift goes from negative to 0)
-    // turns about +y: so each angle goes from its start to 0.
-    return Spin.x(left * m.roll * QUARTER) *
-        Spin.y(left * m.drift * SIDEWAYS_TURNS * QUARTER) *
-        Spin.z(m.twist * (1f + 3f * left)) *
+internal fun dieMotions(seed: Long, count: Int): List<DieMotion> {
+    val random = Random(seed)
+    fun between(from: Float, to: Float) = from + random.nextFloat() * (to - from)
+    val sideways = if (count == 4) MAX_HEADING / 3 else MAX_HEADING
+    return List(count) { i ->
+        // Each die moves toward the middle of the group, more the further out it is: the left die moves up and to
+        // the right, the right die up and to the left, and the middle dice of a double nearly straight up.
+        val outward = if (count == 1) 0f else (i - (count - 1) / 2f) / ((count - 1) / 2f)
+        DieMotion(
+            heading = -outward * between(0.4f, 1f) * sideways,
+            roll = between(2.8f, 4.6f),
+            twist = between(-0.14f, 0.14f),
+            start = between(0f, 0.12f),
+            stop = between(0.8f, 1f),
+        )
+    }
+}
+
+/** The largest angle from straight up at which a die rolls in, in radians (about 26°). */
+private const val MAX_HEADING = 0.45f
+
+/** How far a die travels for each quarter turn that it rolls, in sides: less than 1, as it slides a little. */
+private const val TRAVEL = 0.35f
+
+/**
+ * The space between two dice at rest, in sides. Two dice have more, as each one arrives at an angle. The four dice of a
+ * double have less, so that the row and their start stay in the field.
+ */
+internal fun diceGap(count: Int): Float = if (count == 4) 0.6f else 1f
+
+/**
+ * Where this die is at [tumble], from where it stops, in sides: back along its direction, on
+ * the screen, where y goes down.
+ */
+internal fun DieMotion.offset(tumble: Float): Offset {
+    val back = (1f - progress(tumble)) * roll * TRAVEL
+    return Offset(-direction.x * back, direction.y * back)
+}
+
+/**
+ * The turn of a die that rolls with [motion] at [tumble] of a roll of [face]. The die rolls toward its heading over its
+ * edges. At its stop it lies with [face] on top.
+ */
+internal fun diePose(face: Int, motion: DieMotion, tumble: Float): Spin {
+    val left = 1f - motion.progress(tumble)
+    // A cube that rolls toward +y turns about -x, so its angle goes from its start down to 0. For another heading, the
+    // same roll is turned round the z axis to that heading.
+    return Spin.z(-motion.heading) * Spin.x(left * motion.roll * QUARTER) *
+        Spin.z(motion.heading + motion.twist * (1f + 3f * left)) *
         FACES.first { it.value == face }.rest
 }
 
 /** The value on top of a die turned by [pose]. */
 internal fun topFace(pose: Spin): Int = FACES.maxBy { (pose * it.normal).z }.value
 
-/** The view of a die at rest: a little from the player's side and from the right, so that two of its sides show. */
-private val VIEW = Spin.x(-0.28f) * Spin.y(-0.2f)
+/**
+ * The view of a die: nearly from above, as the board is drawn, so a die at rest shows its top face and only a thin
+ * edge of two sides (the owner, 2026-12-01).
+ */
+private val VIEW = Spin.x(-0.1f) * Spin.y(-0.07f)
 
 /** Where the light comes from on the screen: the top left, in front. */
 private val LIGHT = Vec(-0.45f, 0.55f, 0.7f).let { v -> sqrt(v dot v).let { Vec(v.x / it, v.y / it, v.z / it) } }
@@ -149,26 +185,28 @@ private val LIGHT = Vec(-0.45f, 0.55f, 0.7f).let { v -> sqrt(v dot v).let { Vec(
 /** The light for Black's dice, which are turned round on the screen: it still comes from the screen's top left. */
 private val LIGHT_TURNED = Vec(-LIGHT.x, -LIGHT.y, LIGHT.z)
 
+/** A roll on its way: [tumble] of its time (0 to 1), and the motion of each die. */
+internal class Rolling(val tumble: Float, val motions: List<DieMotion>)
+
 /** The dice in the half of the board on the mover's side. The dice already used are dim. */
-internal fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving, tumble: Float) {
+internal fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving, rolling: Rolling) {
     val faces = moving.faces
     val used = moving.made.map { it.die }.toMutableList()
-    // The size of the cube: its sides show too, so it is smaller than the space that the board keeps for a die.
-    val side = (if (faces.size == 4) l.die * 0.8f else l.die) * 0.9f
-    val gap = side * 0.7f
+    // The four dice of a double are smaller.
+    val side = if (faces.size == 4) l.die * 0.7f else l.die * 0.95f
+    val gap = side * diceGap(faces.size)
     val total = faces.size * side + (faces.size - 1) * gap
     val centre = l.diceCentre(turn)
-    val left = 1f - tumble
     rotate(turn.facing, centre) {
         faces.forEachIndexed { i, face ->
             val rest = Offset(centre.x - total / 2 + side / 2 + i * (side + gap), centre.y)
-            // The die comes from the player's side (down the screen) and from a little to one side.
-            val motion = motion(i, faces.size)
-            val at = rest + Offset(motion.drift * side * left, left * motion.roll * side * 0.45f)
+            // The die comes from the player's side (down the screen), along its heading.
+            val motion = rolling.motions[i]
+            val at = rest + motion.offset(rolling.tumble) * side
             // A used die is dim as a whole, in a layer of its own: else its faces show through its spots.
             val dim = used.remove(face)
             if (dim) drawContext.canvas.saveLayer(Rect(at, side * 1.6f), DIM)
-            drawDie(at, side, diePose(face, i, faces.size, tumble), turn == Side.BLACK, theme)
+            drawDie(at, side, diePose(face, motion, rolling.tumble), turn == Side.BLACK, theme)
             if (dim) drawContext.canvas.restore()
         }
     }

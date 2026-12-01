@@ -17,7 +17,7 @@
 - A hit stomps on the blot, which flies to the bar.
 - A banner shows who won each game.
 - A checker that cannot move shakes when you tap it.
-- The dice look like real dice and roll over their edges onto the roll.
+- The dice look like real dice, and each one rolls its own way over its edges.
 - The board is bigger and the player panels smaller.
 - The checkers stand out better from the points.
 - The stats show the pips from doubles.
