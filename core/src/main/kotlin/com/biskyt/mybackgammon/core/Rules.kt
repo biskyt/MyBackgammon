@@ -2,8 +2,11 @@ package com.biskyt.mybackgammon.core
 
 /** The rules for moving checkers. */
 object Rules {
+    /** True for a roll of two dice that show the same number. */
+    fun isDouble(dice: List<Int>): Boolean = dice.size == 2 && dice[0] == dice[1]
+
     /** The dice to play for a roll of [dice]: the two dice, or four of the same for a double. */
-    fun diceToPlay(dice: List<Int>): List<Int> = if (dice.size == 2 && dice[0] == dice[1]) List(4) { dice[0] } else dice
+    fun diceToPlay(dice: List<Int>): List<Int> = if (isDouble(dice)) List(4) { dice[0] } else dice
 
     /** Every move that [side] can make on [board] with one die of [die] pips. */
     fun singleMoves(board: Board, side: Side, die: Int): List<Move> {

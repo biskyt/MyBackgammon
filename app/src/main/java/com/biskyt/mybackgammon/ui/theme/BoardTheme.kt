@@ -57,6 +57,10 @@ data class BoardTheme(
     val text = Color(0xFFF1EEE8)
     val muted = Color(0xFFAEB4BC)
     val opponentPips = Color(0xFFC9CED5)
+
+    /** A lead in pips: green when the player is ahead, red when behind. Both are clear on the dark panels. */
+    val ahead = Color(0xFF8BD18F)
+    val behind = Color(0xFFF08A7E)
     val button = Shade(Color(0xFF3A4048), Color(0xFF2C3138))
 
     // A dark rim on the white checkers and a light one on the black, so each stands out on any point.

@@ -50,6 +50,9 @@ See also:
   still faces its player. The menu and Stats face the player who opened them.
 - **Board options** (`data/BoardOptions.kt`, kept by `Settings.options`): the look, the way White plays and the seats.
 - **Each panel** shows the player's own pips left (large), the opponent's pips left (smaller and lighter), the match score and the buttons for that player.
+  Beside the opponent's pips is the player's lead (the owner, 2026-12-01): "+32" in green when ahead (fewer pips
+  left), "−6" in red when behind, "0" when level (`leadText`).
+- **The status after a roll** says "rolled 5 and 3", or "rolled double 6" for a double (`rolledText`).
 - **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
   makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
   last move. With no legal move, the turn passes after 2 seconds.
@@ -68,7 +71,7 @@ See also:
   two of their sides show. Each one rolls over its edges from the player's side and stops with the roll on top
   (`diePose`, `DicePoseTest`), in 1.1 s. This is only a picture: the roll is made first. The spots are a quarter of the
   face from each edge, and sunk into the face.
-- **Panels** are 70 dp high (44 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
+- **Panels** are 70 dp high (48 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
   length in the Crawford game.
 - **Contrast:** white checkers have a dark rim and black ones a light rim. The Classic look's light points are bone,
   darker than the white checkers.

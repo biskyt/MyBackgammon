@@ -5,6 +5,8 @@
 - Play backgammon with two players on one device, face to face.
 - The dice are fully random.
 - Each player sees their own pips left and their opponent's.
+- Each panel shows how far ahead or behind the player is in pips.
+- A double shows as "rolled double 6".
 - Play a match to 1, 3, 5, 7, 9 or 11 points, or without a limit.
 - Use the doubling cube. Gammons, backgammons and the Crawford rule count.
 - Tap a checker, then tap where it goes, or drag it. One tap can use both dice.

@@ -1,6 +1,7 @@
 package com.biskyt.mybackgammon.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -40,10 +41,12 @@ import org.robolectric.annotation.Config
 class GameScreenUiTest {
     @get:Rule val compose = createComposeRule()
 
-    private val vm = GameViewModel(
+    private val vm = viewModel(3, 1, 6, 5)
+
+    private fun viewModel(vararg dice: Int) = GameViewModel(
         MatchStore(Files.createTempDirectory("match").toFile()),
         Settings(ApplicationProvider.getApplicationContext()),
-        FixedDice(3, 1, 6, 5),
+        FixedDice(*dice),
         io = Dispatchers.Unconfined,
     )
 
@@ -74,6 +77,29 @@ class GameScreenUiTest {
         compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))).performClick()
         compose.waitForIdle()
         assertEquals(listOf(6, 5), (vm.state.value.match!!.game.phase as Phase.Moving).dice)
+    }
+
+    @Test
+    fun `each panel shows the lead in pips, and a double is named as a double`() {
+        val doubles = viewModel(3, 1, 6, 6)
+        compose.setContent { AppRoot(doubles) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        // Level at the start: each panel's lead and its score show 0.
+        for (side in Side.entries) {
+            compose.onAllNodes(hasText("0") and hasAnyAncestor(hasTestTag(panelTag(side)))).assertCountEquals(2)
+        }
+        tapPoint(8)
+        tapPoint(5)
+        tapPoint(6)
+        tapPoint(5)
+        compose.waitForIdle()
+        // White has 163 pips left and Black 167: White is 4 ahead, Black 4 behind.
+        compose.onNode(hasText("+4") and hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))).assertIsDisplayed()
+        compose.onNode(hasText("\u22124") and hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))).assertIsDisplayed()
+        compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Your turn · rolled double 6") and hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))).assertIsDisplayed()
     }
 
     @Test

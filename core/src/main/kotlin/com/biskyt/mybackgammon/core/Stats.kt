@@ -17,7 +17,7 @@ data class SideStats(
     /** These stats after a roll of [dice]. A double counts its pips four times, as the player moves them four times. */
     fun rolled(dice: List<Int>): SideStats {
         val toPlay = Rules.diceToPlay(dice)
-        val double = toPlay.size > dice.size
+        val double = Rules.isDouble(dice)
         val pips = toPlay.sum()
         return copy(
             rolls = rolls + 1,

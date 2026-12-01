@@ -11,8 +11,10 @@
     <string name="menu">Menu</string>
 
     <string name="status_to_roll">Your turn</string>
-    <string name="status_rolled" tools:ignore="PluralsCandidate">Your turn · rolled %1$d and %2$d</string>
-    <string name="status_no_moves" tools:ignore="PluralsCandidate">No moves with %1$d and %2$d</string>
+    <string name="status_rolled">Your turn · rolled %1$s</string>
+    <string name="status_no_moves">No moves with %1$s</string>
+    <string name="dice_pair" tools:ignore="PluralsCandidate">%1$d and %2$d</string>
+    <string name="dice_double" tools:ignore="PluralsCandidate">double %1$d</string>
     <string name="status_waiting">Waiting for %1$s</string>
     <string name="status_double_offered">%1$s doubles to %2$d</string>
     <string name="status_waiting_answer">Waiting for %1$s to answer</string>
