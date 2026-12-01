@@ -1,9 +1,13 @@
 package com.biskyt.mybackgammon.ui.game
 
+import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
@@ -14,7 +18,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.util.lerp
 import com.biskyt.mybackgammon.core.Phase
+import com.biskyt.mybackgammon.core.Rules
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.ui.theme.BoardTheme
 import kotlin.math.PI
@@ -101,6 +107,18 @@ private val FACES = listOf(
 /** How long the dice roll, in milliseconds. */
 internal const val ROLL_MS = 1100
 
+/** How long the two dice of a double take to split into four, after they stop, in milliseconds. */
+internal const val SPLIT_MS = 550
+
+/** How long the picture of a roll lasts: a double splits after its roll. */
+internal fun rollMs(double: Boolean): Int = if (double) ROLL_MS + SPLIT_MS else ROLL_MS
+
+/** How long ago, in milliseconds, the roll made at [rolledAt] was made: long ago for none (a loaded match). */
+internal fun sinceRoll(rolledAt: Long?): Long = rolledAt?.let { SystemClock.uptimeMillis() - it } ?: Long.MAX_VALUE
+
+/** How long until the dice of a roll of [dice], made at [rolledAt], stop: 0 when they have stopped. */
+internal fun untilDiceStop(rolledAt: Long?, dice: List<Int>): Long = (rollMs(Rules.isDouble(dice)) - sinceRoll(rolledAt)).coerceAtLeast(0L)
+
 /**
  * How one die rolls. It moves toward [heading] (in radians from straight up the screen, clockwise), over [roll] quarter
  * turns, and stops at a small angle, [twist], as real dice do. It starts at [start] of the roll's time and stops at
@@ -115,19 +133,18 @@ internal class DieMotion(val heading: Float, val roll: Float, val twist: Float, 
 }
 
 /**
- * A motion for each of [count] dice, new for each roll ([seed]). This is only a picture: it has no effect on the roll,
- * which `SecureDice` made before. The dice at the two ends move toward the middle, so their paths do not cross.
+ * A motion for each of the two dice that roll (a double's two as well), new for each roll ([seed]). This is only a
+ * picture: it has no effect on the roll, which `SecureDice` made before. The dice move toward each other, so their
+ * paths do not cross.
  */
-internal fun dieMotions(seed: Long, count: Int): List<DieMotion> {
+internal fun dieMotions(seed: Long): List<DieMotion> {
     val random = Random(seed)
     fun between(from: Float, to: Float) = from + random.nextFloat() * (to - from)
-    val sideways = if (count == 4) MAX_HEADING / 3 else MAX_HEADING
-    return List(count) { i ->
-        // Each die moves toward the middle of the group, more the further out it is: the left die moves up and to
-        // the right, the right die up and to the left, and the middle dice of a double nearly straight up.
-        val outward = if (count == 1) 0f else (i - (count - 1) / 2f) / ((count - 1) / 2f)
+    return List(2) { i ->
+        // The left die moves up and to the right, the right die up and to the left.
+        val inward = if (i == 0) 1f else -1f
         DieMotion(
-            heading = -outward * between(0.4f, 1f) * sideways,
+            heading = inward * between(0.4f, 1f) * MAX_HEADING,
             roll = between(2.8f, 4.6f),
             twist = between(-0.14f, 0.14f),
             start = between(0f, 0.12f),
@@ -141,12 +158,6 @@ private const val MAX_HEADING = 0.45f
 
 /** How far a die travels for each quarter turn that it rolls, in sides: less than 1, as it slides a little. */
 private const val TRAVEL = 0.35f
-
-/**
- * The space between two dice at rest, in sides. Two dice have more, as each one arrives at an angle. The four dice of a
- * double have less, so that the row and their start stay in the field.
- */
-internal fun diceGap(count: Int): Float = if (count == 4) 0.6f else 1f
 
 /**
  * Where this die is at [tumble], from where it stops, in sides: back along its direction, on
@@ -185,28 +196,77 @@ private val LIGHT = Vec(-0.45f, 0.55f, 0.7f).let { v -> sqrt(v dot v).let { Vec(
 /** The light for Black's dice, which are turned round on the screen: it still comes from the screen's top left. */
 private val LIGHT_TURNED = Vec(-LIGHT.x, -LIGHT.y, LIGHT.z)
 
-/** A roll on its way: [tumble] of its time (0 to 1), and the motion of each die. */
-internal class Rolling(val tumble: Float, val motions: List<DieMotion>)
+/**
+ * A roll on its way, [ms] after it was made, and the motion of each of the two dice that roll. A double rolls two dice
+ * too, which then split into four.
+ */
+internal class Rolling(val ms: Float, val motions: List<DieMotion>) {
+    /** How far the roll has gone, from 0 to 1: fast at first, then slower as the dice stop. */
+    val tumble: Float = LinearOutSlowInEasing.transform((ms / ROLL_MS).coerceIn(0f, 1f))
+
+    /** How far a double's two dice have split into four, from 0 to 1. */
+    val split: Float = FastOutSlowInEasing.transform(((ms - ROLL_MS) / SPLIT_MS).coerceIn(0f, 1f))
+}
+
+/**
+ * Where a die shows, from the middle of the dice, and its size, both in [BoardLayout.die] units, and its turn. It stands
+ * for the dice of the roll at [shows]: two of them for each of a double's dice before they split.
+ */
+internal class DiePlace(val at: Offset, val size: Float, val pose: Spin, val shows: List<Int>)
+
+/** The size of the two dice that roll, and of the four of a double after the split, in [BoardLayout.die] units. */
+private const val PAIR = 0.95f
+private const val QUAD = 0.7f
+
+/** The space between two dice at rest, in sides: two dice have more, as each one arrives at an angle. */
+internal const val PAIR_GAP = 1f
+private const val QUAD_GAP = 0.6f
+
+/**
+ * Where the dice of a roll of [faces] show while [rolling]. Two dice roll and stop. For a double, each of them then
+ * splits into two, which slide apart into a row of four with a small hop, as if each die tipped over to one side.
+ */
+internal fun dicePlaces(faces: List<Int>, rolling: Rolling): List<DiePlace> {
+    val double = faces.size == 4
+    val pair = List(2) { i ->
+        val motion = rolling.motions[i]
+        val rest = Offset((i - 0.5f) * PAIR * (1f + PAIR_GAP), 0f)
+        // Before the split, each of a double's two dice stands for two of the four.
+        val shows = if (double) listOf(2 * i, 2 * i + 1) else listOf(i)
+        DiePlace(rest + motion.offset(rolling.tumble) * PAIR, PAIR, diePose(faces[i], motion, rolling.tumble), shows)
+    }
+    val split = rolling.split
+    if (!double || split <= 0f) return pair
+    return List(4) { i ->
+        val parent = pair[i / 2]
+        val rest = Offset((i - 1.5f) * QUAD * (1f + QUAD_GAP), 0f)
+        // The left half tips to the left and the right half to the right, and both come down flat at the end.
+        val tip = (if (i % 2 == 0) -1f else 1f) * sin(PI.toFloat() * split) * SPLIT_TIP
+        DiePlace(
+            at = lerp(parent.at, rest, split),
+            size = lerp(PAIR, QUAD, split),
+            pose = Spin.y(tip) * parent.pose,
+            shows = listOf(i),
+        )
+    }
+}
+
+/** How far each half of a split die tips to its side at the height of its hop, in radians. */
+private const val SPLIT_TIP = 0.45f
 
 /** The dice in the half of the board on the mover's side. The dice already used are dim. */
 internal fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving, rolling: Rolling) {
-    val faces = moving.faces
     val used = moving.made.map { it.die }.toMutableList()
-    // The four dice of a double are smaller.
-    val side = if (faces.size == 4) l.die * 0.7f else l.die * 0.95f
-    val gap = side * diceGap(faces.size)
-    val total = faces.size * side + (faces.size - 1) * gap
+    val dimmed = moving.faces.map { used.remove(it) }
     val centre = l.diceCentre(turn)
     rotate(turn.facing, centre) {
-        faces.forEachIndexed { i, face ->
-            val rest = Offset(centre.x - total / 2 + side / 2 + i * (side + gap), centre.y)
-            // The die comes from the player's side (down the screen), along its heading.
-            val motion = rolling.motions[i]
-            val at = rest + motion.offset(rolling.tumble) * side
+        for (place in dicePlaces(moving.faces, rolling)) {
+            val at = centre + place.at * l.die
+            val side = place.size * l.die
             // A used die is dim as a whole, in a layer of its own: else its faces show through its spots.
-            val dim = used.remove(face)
+            val dim = place.shows.all { dimmed[it] }
             if (dim) drawContext.canvas.saveLayer(Rect(at, side * 1.6f), DIM)
-            drawDie(at, side, diePose(face, motion, rolling.tumble), turn == Side.BLACK, theme)
+            drawDie(at, side, place.pose, turn == Side.BLACK, theme)
             if (dim) drawContext.canvas.restore()
         }
     }

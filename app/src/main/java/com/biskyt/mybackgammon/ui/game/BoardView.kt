@@ -3,7 +3,6 @@ package com.biskyt.mybackgammon.ui.game
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -77,6 +76,7 @@ import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.Game
 import com.biskyt.mybackgammon.core.Phase
+import com.biskyt.mybackgammon.core.Rules
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.ui.Play
 import com.biskyt.mybackgammon.ui.Refusal
@@ -113,7 +113,7 @@ fun Modifier.upsideDown(on: Boolean): Modifier = if (on) rotate(180f) else this
 fun BoardView(
     game: Game,
     picked: Target?,
-    games: Int,
+    rolledAt: Long?,
     gameKey: Any,
     bottom: Side,
     clockwise: Boolean,
@@ -134,8 +134,7 @@ fun BoardView(
     val drop by rememberUpdatedState(onDrop)
     val description = stringResource(R.string.board_description)
     val turn = game.turn
-    val roll = rollNumber(game, games)
-    val tumble = rememberTumble(game, roll)
+    val rollClock = rememberRollClock(rolledAt, (game.phase as? Phase.Moving)?.dice)
     val pulse = rememberPulse(picked != null)
     // One layout for the taps, the landings and the Undo button, made again only when the size or the direction changes.
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
@@ -189,10 +188,10 @@ fun BoardView(
         // The dice in a layer of their own: their tumble draws only this layer again.
         (game.phase as? Phase.Moving)?.let { moving ->
             // Each roll's dice move their own way: the seed is new for each roll, in each match.
-            val seed = roll * 31 + gameKey.hashCode()
-            val motions = remember(seed) { dieMotions(seed, moving.faces.size) }
+            val seed = rolledAt ?: 0L
+            val motions = remember(seed) { dieMotions(seed) }
             Canvas(Modifier.fillMaxSize()) {
-                drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, Rolling(tumble.value, motions))
+                drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, Rolling(rollClock.value, motions))
             }
         }
         // The flying checkers in a layer of their own: the animation draws only this layer again.
@@ -218,26 +217,22 @@ fun BoardView(
 }
 
 /**
- * How far a new roll's tumble has gone: 0 at the roll, 1 when the dice have settled. Only a newer roll than any seen
- * tumbles, and not an older roll that Undo brings back. [roll] is the roll's number (see [rollNumber]).
+ * How long ago, in milliseconds, the roll made at [rolledAt] (see `UiState.rolledAt`) was made, up to the end of its
+ * picture ([rollMs]); then [AT_REST_MS]. A rebuild of the screen (a turn of the phone) goes on from where the roll
+ * is, and a new double does not show its four dice at rest for a frame before it rolls.
  */
 @Composable
-private fun rememberTumble(game: Game, roll: Long): State<Float> {
-    val tumble = remember { Animatable(1f) }
-    // A roll with no move made yet still tumbles when the board first shows it (the opening roll of a new match).
-    val newest = remember { longArrayOf(if ((game.phase as? Phase.Moving)?.made?.isEmpty() == true) roll - 1 else roll) }
-    LaunchedEffect(roll) {
-        if (roll > newest[0] && game.phase is Phase.Moving) {
-            newest[0] = roll
-            tumble.snapTo(0f)
-            tumble.animateTo(1f, tween(ROLL_MS, easing = LinearOutSlowInEasing))
-        }
+private fun rememberRollClock(rolledAt: Long?, dice: List<Int>?): State<Float> {
+    val ms = dice?.let { rollMs(Rules.isDouble(it)) } ?: 0
+    val clock = remember(rolledAt) { Animatable(sinceRoll(rolledAt).coerceAtMost(AT_REST_MS.toLong()).toFloat()) }
+    LaunchedEffect(rolledAt) {
+        val left = ms - clock.value
+        if (left > 0) clock.animateTo(ms.toFloat(), tween(left.toInt(), easing = LinearEasing))
+        // At rest past any roll's time: an older double that Undo brings back shows its four dice.
+        clock.snapTo(AT_REST_MS)
     }
-    return tumble.asState()
+    return clock.asState()
 }
-
-/** The number of the roll in [game], counted on from the [games] finished before it, so it grows from game to game. */
-private fun rollNumber(game: Game, games: Int): Long = games.toLong() * ROLLS_A_GAME + game.stats.white.rolls + game.stats.black.rolls
 
 /** The landing in progress ([Landing.flights] empty when none is), and its clock in milliseconds. */
 private class Flying(val landing: Landing, val clock: State<Float>)
@@ -259,9 +254,9 @@ private fun rememberRefusal(refused: Refusal?, px: Float): State<Float> {
 }
 
 /** A side-to-side jolt at [t] (0 to 1) of its time: [halfTurns] swings that die away, up to [px] pixels. */
-private fun wiggle(t: Float, halfTurns: Int, px: Float): Float = px * sin(t * PI.toFloat() * halfTurns) * (1f - t)
+internal fun wiggle(t: Float, halfTurns: Int, px: Float): Float = px * sin(t * PI.toFloat() * halfTurns) * (1f - t)
 
-private const val REFUSAL_HALF_TURNS = 6
+internal const val REFUSAL_HALF_TURNS = 6
 private const val STOMP_HALF_TURNS = 7
 
 /** How far the shakes move: a refused checker, and the board after a stomp. */
@@ -351,8 +346,8 @@ private fun Flying.shake(px: Float): Float {
 /** The checker that the player picked up: [side]'s top checker at [target]. */
 private class Pick(val side: Side, val target: Target)
 
-/** More rolls than any one game has, to keep the count of rolls growing from game to game. */
-private const val ROLLS_A_GAME = 100_000L
+/** A roll clock long past the end of any roll's picture: the dice at rest. */
+private const val AT_REST_MS = 60_000f
 
 /** A beat from 0 to 1 and back, while a checker is picked up; 0 when none is. */
 @Composable
