@@ -19,13 +19,16 @@ import com.biskyt.mybackgammon.ui.game.Target
 import com.biskyt.mybackgammon.ui.theme.Look
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * The screens on the Galaxy Z Fold 6: open, folded and sideways, and folded and upright. The screenshots go to
@@ -73,6 +76,31 @@ class ScreensTest {
         compose.onNodeWithText("Toby wins a gammon!").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("screenshots/win.png")
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `the no-move banner shows once the dice stop`() {
+        settings.options = BoardOptions()
+        // White is on the bar, and Black holds all of White's entry points.
+        val closed = board(white = mapOf(6 to 14), black = (19..24).associateWith { 2 } + (12 to 3), whiteBar = 1)
+        MatchStore(dir).save(MatchState("Toby", "Sam", 5, Game(closed, Side.WHITE, Phase.ToRoll)))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(5, 3), io = Dispatchers.Unconfined)
+        vm.act(Action.ROLL)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { AppRoot(vm) }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("No moves for Toby").assertDoesNotExist()
+        // The dice stop at 1.1 s: the banner shows, until the turn passes 2.2 s later (the view model's own timer).
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("No moves for Toby").assertIsDisplayed()
+        compose.onNodeWithText("Rolled 5 and 3 · the turn passes").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("screenshots/no-move.png")
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
+        ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS)
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        compose.onNodeWithText("No moves for Toby").assertDoesNotExist()
     }
 
     @Test

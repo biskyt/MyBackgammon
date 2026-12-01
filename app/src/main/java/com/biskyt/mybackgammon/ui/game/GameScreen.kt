@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import com.biskyt.mybackgammon.core.WinKind
 import com.biskyt.mybackgammon.ui.GameViewModel
 import com.biskyt.mybackgammon.ui.UiState
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import kotlinx.coroutines.delay
 
 /** The test tags of the two panels. */
 fun panelTag(side: Side) = "panel-${side.name.lowercase()}"
@@ -71,7 +74,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 BoardView(
                     game = match.game,
                     picked = state.picked,
-                    games = match.history.size,
+                    rolledAt = state.rolledAt,
                     // The game number goes up only when the next game starts: the last bear-off still flies.
                     gameKey = match.id to match.gameNumber,
                     bottom = top.other,
@@ -91,7 +94,22 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 (match.game.phase as? Phase.Over)?.let { over ->
                     key(match.id, match.gameNumber) {
                         val (title, detail) = winText(match, over)
-                        WinBanner(title, detail, upsideDown = over.result.winner == top)
+                        Banner(title, detail, upsideDown = over.result.winner == top, kind = BannerKind.WIN)
+                    }
+                }
+                // No move for the roll: once the dice stop, a banner says so to the mover, before the turn passes. It shows
+                // in the half of the board away from the dice, so the dice and the bar stay in view.
+                (match.game.phase as? Phase.Moving)?.takeIf { Matches.hasNoMove(match) }?.let { moving ->
+                    val turn = match.game.turn
+                    // The board is turned round on the screen when White sits at the top: right is then left.
+                    // Only the half matters, so any board size gives it.
+                    val layout = BoardLayout(width = 2f, height = 1f, clockwise = state.options.whiteClockwise)
+                    val diceOnRight = layout.diceOnRight(turn) != (top == Side.WHITE)
+                    Box(
+                        Modifier.fillMaxHeight().fillMaxWidth(0.5f).align(if (diceOnRight) Alignment.CenterStart else Alignment.CenterEnd),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        key(match.id, match.gameNumber, moving) { NoMoveBanner(match, moving, state.rolledAt, upsideDown = turn == top) }
                     }
                 }
             }
@@ -154,7 +172,8 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         }
         // No buttons while a player moves: the moves are made on the board, and the turn ends by itself.
         is Phase.Moving -> {
-            (if (myTurn) rolledText(context, phase.dice, Matches.hasNoMove(match)) else waiting) to emptyList()
+            // With no move, the banner on the board says so once the dice stop.
+            (if (myTurn) rolledText(context, phase.dice) else waiting) to emptyList()
         }
         is Phase.Over -> resultText(context, match, phase, side) to listOf(
             PanelButton(context.getString(R.string.stats_title)) { vm.showStats(upsideDown) },
@@ -189,17 +208,36 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
     )
 }
 
+/** The mover's status after a roll: "Your turn · rolled 5 and 3", or "rolled double 6". */
+internal fun rolledText(context: Context, dice: List<Int>): String = context.getString(R.string.status_rolled, rollText(context, dice))
+
+/** A roll in words: "5 and 3", or "double 6". */
+private fun rollText(context: Context, dice: List<Int>): String = if (Rules.isDouble(dice)) {
+    context.getString(R.string.dice_double, dice[0])
+} else {
+    context.getString(R.string.dice_pair, dice[0], dice[1])
+}
+
 /**
- * The mover's status after a roll: "Your turn · rolled 5 and 3", or "No moves with 5 and 3" when [noMove]. A double
- * is "double 6".
+ * "No moves for Sam", once the dice of a roll with no move stop (see [rollMs]). The banner stays until the turn passes
+ * (`GameViewModel.NO_MOVE_READ_MS` after the dice stop).
  */
-internal fun rolledText(context: Context, dice: List<Int>, noMove: Boolean): String {
-    val roll = if (Rules.isDouble(dice)) {
-        context.getString(R.string.dice_double, dice[0])
-    } else {
-        context.getString(R.string.dice_pair, dice[0], dice[1])
+@Composable
+private fun NoMoveBanner(match: MatchState, moving: Phase.Moving, rolledAt: Long?, upsideDown: Boolean) {
+    // Timed from the roll, as the dice are: after a turn of the phone, it shows when the dice stop, or at once.
+    var stopped by remember { mutableStateOf(untilDiceStop(rolledAt, moving.dice) == 0L) }
+    LaunchedEffect(Unit) {
+        delay(untilDiceStop(rolledAt, moving.dice))
+        stopped = true
     }
-    return context.getString(if (noMove) R.string.status_no_moves else R.string.status_rolled, roll)
+    if (!stopped) return
+    val context = LocalContext.current
+    Banner(
+        title = stringResource(R.string.no_move_title, match.name(match.game.turn)),
+        detail = stringResource(R.string.no_move_detail, rollText(context, moving.dice)),
+        upsideDown = upsideDown,
+        kind = BannerKind.NO_MOVE,
+    )
 }
 
 /** The win banner's words: "Toby wins a gammon!" and "2 points", or the match score when the match is won. */

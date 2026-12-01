@@ -1,5 +1,6 @@
 package com.biskyt.mybackgammon.ui
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.biskyt.mybackgammon.core.Action
@@ -14,6 +15,7 @@ import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
+import com.biskyt.mybackgammon.ui.game.untilDiceStop
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +42,11 @@ data class UiState(
     val options: BoardOptions = BoardOptions(),
     val lastPlay: Play? = null,
     val refused: Refusal? = null,
+    /**
+     * When the newest roll was made (`SystemClock.uptimeMillis`), or null for a match loaded from its file. The dice,
+     * the "No moves" banner and the turn pass all time from it, so they agree after a rebuild of the screen.
+     */
+    val rolledAt: Long? = null,
 )
 
 /** The moves of the last play, in order, by [side]: the board shows the checker going through each point on the way. */
@@ -139,11 +146,14 @@ class GameViewModel(
         setMatch(undo.lastOrNull() ?: return, undo.dropLast(1))
     }
 
-    /** With no legal move for the roll in [match], the turn passes after a short time, so both players see the dice. */
+    /**
+     * With no legal move for the roll in [match], the turn passes once the dice have stopped and the "No moves" banner
+     * has shown for [NO_MOVE_READ_MS].
+     */
     private fun passIfNoMove(match: MatchState) {
         if (!Matches.hasNoMove(match)) return
         viewModelScope.launch {
-            delay(NO_MOVE_PASS_MS)
+            delay(untilDiceStop(_state.value.rolledAt, (match.game.phase as Phase.Moving).dice) + NO_MOVE_READ_MS)
             if (_state.value.match === match) setMatch(Matches.endTurn(match))
         }
     }
@@ -206,13 +216,28 @@ class GameViewModel(
      * stats take in its finished games. A roll with no legal move passes by itself.
      */
     private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList(), play: Play? = null) {
-        _state.update { it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo, lastPlay = play) }
+        _state.update {
+            val rolledAt = if (isNewRoll(it.match, match)) SystemClock.uptimeMillis() else it.rolledAt
+            it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo, lastPlay = play, rolledAt = rolledAt)
+        }
         changed.trySend(Unit)
         passIfNoMove(match)
     }
 
+    /** True when [new] shows a roll that [old] did not have: not one that Undo brought back. */
+    private fun isNewRoll(old: MatchState?, new: MatchState): Boolean {
+        if (new.game.phase !is Phase.Moving) return false
+        if (old == null || old.id != new.id || old.history.size != new.history.size) return true
+        return rolls(new) > rolls(old)
+    }
+
+    private fun rolls(match: MatchState) = match.game.stats.white.rolls + match.game.stats.black.rolls
+
     private companion object {
-        /** How long a roll with no legal move stays on the board before the turn passes. */
-        const val NO_MOVE_PASS_MS = 2_000L
+        /**
+         * How long the "No moves" banner shows before the turn passes, in milliseconds. It shows once the dice stop (see
+         * `rollMs`), so a roll with no legal move stays on the board for its roll and then this time.
+         */
+        const val NO_MOVE_READ_MS = 2_200L
     }
 }

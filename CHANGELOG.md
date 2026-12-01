@@ -18,6 +18,8 @@
 - A banner shows who won each game.
 - A checker that cannot move shakes when you tap it.
 - The dice look like real dice, and each one rolls its own way over its edges.
+- A double rolls two dice, which then split into four.
+- A banner says when a player has no moves.
 - The board is bigger and the player panels smaller.
 - The checkers stand out better from the points.
 - The stats show the pips from doubles.

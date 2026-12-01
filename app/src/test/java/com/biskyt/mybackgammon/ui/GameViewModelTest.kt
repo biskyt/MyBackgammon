@@ -13,13 +13,16 @@ import com.biskyt.mybackgammon.core.mv
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
+import com.biskyt.mybackgammon.ui.game.rollMs
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -170,7 +173,7 @@ class GameViewModelTest {
     }
 
     @Test
-    fun `with no legal move the turn passes after two seconds`() {
+    fun `with no legal move the turn passes once the dice stop and the banner has shown`() {
         // Black is on the bar, and needs point 6 to enter with a 6. White holds point 6.
         val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
         val board = board(white = mapOf(6 to 2, 13 to 13), black = mapOf(1 to 14), blackBar = 1)
@@ -178,11 +181,35 @@ class GameViewModelTest {
         val vm = vm(6, 6)
         vm.act(Action.ROLL)
         assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
-        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn) // the dice stay on show
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        // The dice roll and split (a double), then the "No moves" banner shows.
+        ShadowLooper.idleMainLooper(rollMs(double = true) + 2_100L, TimeUnit.MILLISECONDS)
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
         assertEquals(Phase.ToRoll, vm.state.value.match!!.game.phase)
+    }
+
+    @Test
+    fun `a new roll notes its time, and moves and Undo keep it`() {
+        val vm = vm(3, 1, 6, 5)
+        vm.newMatch("Ann", "Bob", 5)
+        val opening = vm.state.value.rolledAt
+        assertNotNull(opening)
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        assertEquals(opening, vm.state.value.rolledAt)
+        // The turn ended by itself. Undo takes back the last play, into White's turn: that roll is not new again.
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        vm.undo()
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
+        assertEquals(opening, vm.state.value.rolledAt)
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        vm.act(Action.ROLL)
+        assertTrue(vm.state.value.rolledAt!! > opening!!)
     }
 
     @Test

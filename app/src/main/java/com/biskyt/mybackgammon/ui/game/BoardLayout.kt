@@ -171,6 +171,9 @@ class BoardLayout(val width: Float, val height: Float, val clockwise: Boolean = 
     /** Where the dice go for [side]'s roll: the middle of the home field for White, of the outer field for Black. */
     fun diceCentre(side: Side): Offset = if (side == Side.WHITE) homeField.center else outerField.center
 
+    /** True when [side]'s dice are in the right half of the board, as it is drawn (White at the bottom). */
+    fun diceOnRight(side: Side): Boolean = diceCentre(side).x > width / 2
+
     /** The die's size. */
     val die: Float get() = checker * 1.35f
 

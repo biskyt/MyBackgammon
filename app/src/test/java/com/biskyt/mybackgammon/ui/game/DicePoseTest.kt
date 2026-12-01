@@ -10,8 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DicePoseTest {
-    /** The motions of two dice and of the four of a double, for many rolls. */
-    private val motions = (1L..50L).flatMap { seed -> dieMotions(seed, 2) + dieMotions(seed, 4) }
+    /** The motions of the two dice that roll, for many rolls. */
+    private val motions = (1L..50L).flatMap { seed -> dieMotions(seed) }
 
     @Test
     fun `each die stops with the roll on top`() {
@@ -54,32 +54,52 @@ class DicePoseTest {
 
     @Test
     fun `each die of a roll moves its own way, and each roll differs`() {
-        for (count in listOf(2, 4)) {
-            val dice = dieMotions(7, count)
-            assertEquals(count, dice.map { it.heading }.distinct().size)
-            assertEquals(count, dice.map { it.roll }.distinct().size)
-            assertEquals(count, dice.map { it.stop }.distinct().size)
-        }
-        assertNotEquals(dieMotions(7, 2)[0].heading, dieMotions(8, 2)[0].heading)
+        val dice = dieMotions(7)
+        assertEquals(2, dice.map { it.heading }.distinct().size)
+        assertEquals(2, dice.map { it.roll }.distinct().size)
+        assertEquals(2, dice.map { it.stop }.distinct().size)
+        assertNotEquals(dieMotions(7)[0].heading, dieMotions(8)[0].heading)
     }
 
     /** A die shows at most about 1.4 sides wide (on an edge, turned), so two dice nearer than that would touch. */
     @Test
-    fun `dice next to each other never touch on the way`() {
+    fun `the two dice never touch on the way`() {
         for (seed in 1L..200L) {
-            for (count in listOf(2, 4)) {
-                val dice = dieMotions(seed, count)
-                for (step in 0..50) {
-                    val t = step / 50f
-                    for (i in 0 until count - 1) {
-                        val a = dice[i].offset(t)
-                        val b = dice[i + 1].offset(t) + Offset(1f + diceGap(count), 0f)
-                        val apart = maxOf(abs(b.x - a.x), abs(b.y - a.y))
-                        assertTrue("seed $seed, dice $i and ${i + 1} of $count at $t: $apart", apart > 1.4f)
-                    }
-                }
+            val (a, b) = dieMotions(seed)
+            for (step in 0..50) {
+                val t = step / 50f
+                val apart = a.offset(t) - (b.offset(t) + Offset(1f + PAIR_GAP, 0f))
+                assertTrue("seed $seed at $t: $apart", maxOf(abs(apart.x), abs(apart.y)) > 1.4f)
             }
         }
+    }
+
+    @Test
+    fun `a double rolls two dice, which then split into four`() {
+        val motions = dieMotions(3)
+        val double = listOf(5, 5, 5, 5)
+        // While they roll, and as they stop: two dice, each one for two of the four.
+        for (ms in listOf(0f, 500f, ROLL_MS.toFloat())) {
+            val places = dicePlaces(double, Rolling(ms, motions))
+            assertEquals(listOf(listOf(0, 1), listOf(2, 3)), places.map { it.shows })
+        }
+        val pair = dicePlaces(double, Rolling(ROLL_MS.toFloat(), motions))
+        // As the split starts, each half is where its die stopped.
+        val starting = dicePlaces(double, Rolling(ROLL_MS + 1f, motions))
+        assertEquals(4, starting.size)
+        for (i in 0..3) assertEquals(0f, (starting[i].at - pair[i / 2].at).getDistance(), 0.01f)
+        // At the end, four dice in a row from left to right, smaller, flat, with the roll on top.
+        val split = dicePlaces(double, Rolling(rollMs(double = true).toFloat(), motions))
+        assertEquals(listOf(0, 1, 2, 3), split.map { it.shows.single() })
+        assertEquals(split.sortedBy { it.at.x }, split)
+        assertTrue(split.all { it.size < pair[0].size && it.at.y == 0f })
+        assertTrue(split.all { topFace(it.pose) == 5 && it.pose.height() < 0.01f })
+    }
+
+    @Test
+    fun `two dice that are not a double do not split`() {
+        val motions = dieMotions(3)
+        assertEquals(2, dicePlaces(listOf(6, 2), Rolling(rollMs(double = true).toFloat(), motions)).size)
     }
 
     /** The time of the whole roll when this die has rolled [part] of its own way. */
@@ -87,7 +107,7 @@ class DicePoseTest {
 
     @Test
     fun `a die on an edge is higher than one flat on a face`() {
-        assertEquals(0f, diePose(5, dieMotions(1, 2)[0], 1f).height(), 0.01f)
+        assertEquals(0f, diePose(5, dieMotions(1)[0], 1f).height(), 0.01f)
         // Half a quarter turn over: on the edge, the middle is (sqrt 2 - 1) / 2 higher.
         assertEquals(0.207f, Spin.x(Math.PI.toFloat() / 4).height(), 0.001f)
     }
