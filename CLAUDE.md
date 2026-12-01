@@ -57,7 +57,6 @@ See also:
   previous player's turn, until the next roll. It never takes back a roll or a finished game.
 - **Direction:** White plays anticlockwise (home bottom right, the default) or clockwise (home bottom left), on the
   New match screen and in the menu (`BoardOptions.whiteClockwise`). `BoardLayout(clockwise = true)` is the mirror image.
-- **Dice** tumble for 0.7 s after a roll. This is only a picture: the roll is made first.
 - **Landing** (`ui/game/Flight.kt`, the owner, 2026-11-30): each checker that a play (or an undo) moved flies to where
   it lands, 0.26 s for each point. A play goes through each point on the way (`UiState.lastPlay`). A hit is a stomp:
   the checker speeds down onto the blot, a gold shock ring and dust spread, and the board shakes. The blot waits for
@@ -65,8 +64,10 @@ See also:
 - **Win banner** (`WinBanner`): "Toby wins a gammon!" with the points (or the match score) springs up in the middle
   of the board with gold sparks, facing the winner.
 - **Refused tap:** a tap on the player's own checker that cannot move shakes it (`UiState.refused`).
-- **Dice** are 1.35 checkers wide, with a bevel and sunken spots. They show other faces only in the first 60% of the
-  tumble, so they always settle on the roll (`faceShown`, `DiceFaceTest`).
+- **Dice** (`ui/game/Dice.kt`, the owner, 2026-12-01) are cubes drawn in 3D, seen a little from the player's side, so
+  two of their sides show. Each one rolls over its edges from the player's side and stops with the roll on top
+  (`diePose`, `DicePoseTest`), in 1.1 s. This is only a picture: the roll is made first. The spots are a quarter of the
+  face from each edge, and sunk into the face.
 - **Panels** are 70 dp high (44 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
   length in the Crawford game.
 - **Contrast:** white checkers have a dark rim and black ones a light rim. The Classic look's light points are bone,

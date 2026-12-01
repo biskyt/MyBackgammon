@@ -4,6 +4,7 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
@@ -25,6 +26,9 @@ enum class Look {
 data class Shade(val start: Color, val end: Color) {
     /** This shade from top to bottom. */
     fun vertical(): Brush = Brush.verticalGradient(listOf(start, end))
+
+    /** This shade along a line, from [from] to [to]. */
+    fun diagonal(from: Offset, to: Offset): Brush = Brush.linearGradient(listOf(start, end), from, to)
 }
 
 /** The colours of one look. The screen and the player panels are the same in every look: only the board changes. */

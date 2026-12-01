@@ -96,7 +96,7 @@ const val BOARD_TAG = "board"
  * The turn, in degrees, that makes text on the board face [this] side's player. The board is drawn with White at the
  * bottom (GameScreen turns the whole board round when White sits at the top).
  */
-private val Side.facing: Float get() = if (this == Side.WHITE) 0f else 180f
+internal val Side.facing: Float get() = if (this == Side.WHITE) 0f else 180f
 
 /** Turns this element round when [on], to face the player at the top of the screen. */
 fun Modifier.upsideDown(on: Boolean): Modifier = if (on) rotate(180f) else this
@@ -187,7 +187,9 @@ fun BoardView(
         }
         // The dice in a layer of their own: their tumble draws only this layer again.
         (game.phase as? Phase.Moving)?.let { moving ->
-            Canvas(Modifier.fillMaxSize()) { drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, tumble.value) }
+            Canvas(Modifier.fillMaxSize()) {
+                drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, tumble.value)
+            }
         }
         // The flying checkers in a layer of their own: the animation draws only this layer again.
         if (flying.landing.flights.isNotEmpty()) {
@@ -226,7 +228,7 @@ private fun rememberTumble(game: Game, games: Int): State<Float> {
         if (roll > newest[0] && game.phase is Phase.Moving) {
             newest[0] = roll
             tumble.snapTo(0f)
-            tumble.animateTo(1f, tween(TUMBLE_MS, easing = LinearOutSlowInEasing))
+            tumble.animateTo(1f, tween(ROLL_MS, easing = LinearOutSlowInEasing))
         }
     }
     return tumble.asState()
@@ -346,8 +348,6 @@ private class Pick(val side: Side, val target: Target)
 
 /** More rolls than any one game has, to keep the count of rolls growing from game to game. */
 private const val ROLLS_A_GAME = 100_000L
-
-private const val TUMBLE_MS = 700
 
 /** A beat from 0 to 1 and back, while a checker is picked up; 0 when none is. */
 @Composable
@@ -547,95 +547,20 @@ private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, bo
     drawCentred(text, centre, (game.cube.owner ?: bottom).facing)
 }
 
-/** The dice in the half of the board on the mover's side. The dice already used are dim. */
-private fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, moving: Phase.Moving, tumble: Float) {
-    val faces = moving.faces
-    val used = moving.made.map { it.die }.toMutableList()
-    val size = if (faces.size == 4) l.die * 0.8f else l.die
-    val gap = size * 0.3f
-    val total = faces.size * size + (faces.size - 1) * gap
-    val centre = l.diceCentre(turn)
-    rotate(turn.facing, centre) {
-        faces.forEachIndexed { i, face ->
-            val alpha = if (used.remove(face)) 0.4f else 1f
-            val home = Offset(centre.x - total / 2 + i * (size + gap), centre.y - size / 2)
-            // While the dice tumble they roll in from the player's side, turn, and show other faces. This is only a
-            // picture: the roll was made before it starts.
-            val left = 1f - tumble
-            val topLeft = home + Offset(0f, size * 2.2f * left * left)
-            val shown = faceShown(face, i, tumble)
-            val turnBy = (if (i % 2 == 0) -6f else 4f) + left * if (i % 2 == 0) 540f else -420f
-            rotate(turnBy, topLeft + Offset(size / 2, size / 2)) { drawDie(topLeft, size, shown, theme, alpha) }
-        }
-    }
-}
-
 /**
- * One die: a rounded ivory block with a soft shadow, a bevel (light on the top left, dark on the bottom right) and
- * sunken spots.
+ * The cube without its number: a rounded ivory block with a soft shadow and a bevel (light on the top left, dark on
+ * the bottom right).
  */
-private fun DrawScope.drawDie(topLeft: Offset, side: Float, face: Int, theme: BoardTheme, alpha: Float) {
-    drawBlock(topLeft, side, theme, alpha)
-    val cell = side / 3
-    val pip = side * 0.095f
-    for (spot in PIPS.getValue(face)) {
-        val at = topLeft + Offset(cell * (spot % 3 + 0.5f), cell * (spot / 3 + 0.5f))
-        // Each spot is sunk into the face: dark at the top left, where the light does not reach.
-        drawCircle(
-            Brush.radialGradient(listOf(Color.Black, theme.diePip), at - Offset(pip * 0.3f, pip * 0.3f), pip * 1.3f),
-            pip,
-            at,
-            alpha = alpha
-        )
-        drawCircle(Color.White.copy(alpha = 0.5f), pip, at + Offset(0f, pip * 0.18f), alpha = alpha, style = Stroke(pip * 0.18f))
-    }
-}
-
-/** How many other faces a die shows while it tumbles. */
-private const val TUMBLE_FACES = 9
-
-/** How far into the tumble the dice show other faces. After this, each die shows its real face as it settles. */
-private const val FACES_UNTIL = 0.6f
-
-/**
- * The face that die [index] shows at [tumble] (0 to 1) of a roll of [face]. It shows other faces early in the tumble,
- * and its real face from [FACES_UNTIL] on: the dice never settle on a wrong number and then change.
- */
-internal fun faceShown(face: Int, index: Int, tumble: Float): Int {
-    val flips = ((1f - tumble / FACES_UNTIL) * TUMBLE_FACES).toInt()
-    return if (flips <= 0) face else (face - 1 + flips + index) % 6 + 1
-}
-
-/**
- * A die or the cube without its marks: a rounded ivory block with a soft shadow and a bevel (light on the top left,
- * dark on the bottom right).
- */
-private fun DrawScope.drawBlock(topLeft: Offset, side: Float, theme: BoardTheme, alpha: Float = 1f) {
+private fun DrawScope.drawBlock(topLeft: Offset, side: Float, theme: BoardTheme) {
     val corner = CornerRadius(side * 0.22f)
     val size = Size(side, side)
-    drawRoundRect(theme.shadow, topLeft + Offset(side * 0.04f, side * 0.12f), size, corner, alpha = alpha * 0.8f)
-    drawRoundRect(
-        Brush.linearGradient(listOf(theme.die.start, theme.die.end), topLeft, topLeft + Offset(side, side)),
-        topLeft,
-        size,
-        corner,
-        alpha = alpha
-    )
+    drawRoundRect(theme.shadow, topLeft + Offset(side * 0.04f, side * 0.12f), size, corner, alpha = 0.8f)
+    drawRoundRect(theme.die.diagonal(topLeft, topLeft + Offset(side, side)), topLeft, size, corner)
     val edge = side * 0.035f
     val bevel = Brush.linearGradient(
         listOf(Color.White.copy(alpha = 0.9f), Color.Transparent, Color.Black.copy(alpha = 0.25f)),
         topLeft,
         topLeft + Offset(side, side),
     )
-    drawRoundRect(bevel, topLeft + Offset(edge / 2, edge / 2), Size(side - edge, side - edge), corner, alpha = alpha, style = Stroke(edge))
+    drawRoundRect(bevel, topLeft + Offset(edge / 2, edge / 2), Size(side - edge, side - edge), corner, style = Stroke(edge))
 }
-
-/** The spots of each face, as cells 0 to 8 of a 3 by 3 grid. */
-private val PIPS = mapOf(
-    1 to listOf(4),
-    2 to listOf(0, 8),
-    3 to listOf(0, 4, 8),
-    4 to listOf(0, 2, 6, 8),
-    5 to listOf(0, 2, 4, 6, 8),
-    6 to listOf(0, 2, 3, 5, 6, 8),
-)
