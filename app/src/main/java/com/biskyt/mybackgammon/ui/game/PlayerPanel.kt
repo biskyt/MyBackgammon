@@ -59,20 +59,24 @@ data class PanelInfo(
     val scoreLabel: String,
     val score: Int,
     val buttons: List<PanelButton>,
-)
+) {
+    /** The player's lead in pips, beside the opponent's pips: more than 0 when ahead (fewer pips left). */
+    val lead: Int get() = opponentPips - pips
+}
 
 /** The sizes of a panel: [compact] is for a short screen, as on a folded phone held sideways. */
 class PanelSizes(compact: Boolean) {
     // About 40% lower than the first panels (the owner, 2026-11-30: a bigger board, panels up to 50% smaller).
-    val height: Dp = if (compact) 44.dp else 70.dp
+    val height: Dp = if (compact) 48.dp else 70.dp
     val padH: Dp = if (compact) 12.dp else 18.dp
     val gap: Dp = if (compact) 14.dp else 20.dp
     val chip: Dp = if (compact) 20.dp else 28.dp
     val name: TextUnit = if (compact) 16.sp else 20.sp
     val status: TextUnit = if (compact) 12.sp else 14.sp
     val label: TextUnit = if (compact) 9.sp else 10.sp
-    val pips: TextUnit = if (compact) 22.sp else 30.sp
+    val pips: TextUnit = if (compact) 20.sp else 30.sp
     val opponentPips: TextUnit = if (compact) 15.sp else 20.sp
+    val lead: TextUnit = if (compact) 12.sp else 15.sp
     val button: Dp = if (compact) 34.dp else 40.dp
 }
 
@@ -89,7 +93,8 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
     Row(
         modifier
             .fillMaxWidth()
-            .height(sizes.height)
+            // At least this high: larger text (the system's font size) makes the panel higher, not cut off.
+            .heightIn(min = sizes.height)
             .shadow(10.dp, shape)
             .clip(shape)
             .background(theme.panel.vertical())
@@ -135,7 +140,8 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
                 valueSize = sizes.opponentPips,
                 valueColour = theme.opponentPips,
                 sizes = sizes,
-                modifier = Modifier.widthIn(min = 64.dp, max = 120.dp),
+                modifier = Modifier.widthIn(min = 64.dp),
+                lead = info.lead,
             )
         }
         Figure(
@@ -160,21 +166,57 @@ private fun Figure(
     sizes: PanelSizes,
     modifier: Modifier = Modifier,
     valueColour: Color = LocalBoardTheme.current.text,
+    lead: Int? = null,
 ) {
     val theme = LocalBoardTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        // A long name is cut short, but the numbers under it always show in full.
         Text(
             label,
+            modifier = Modifier.widthIn(max = 120.dp),
             fontFamily = Fonts.sans,
             fontWeight = FontWeight.Bold,
             fontSize = sizes.label,
+            lineHeight = sizes.label,
             letterSpacing = 1.2.sp,
             color = theme.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(value, fontFamily = Fonts.serif, fontSize = valueSize, lineHeight = valueSize, color = valueColour)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                value,
+                modifier = Modifier.alignByBaseline(),
+                fontFamily = Fonts.serif,
+                fontSize = valueSize,
+                lineHeight = valueSize,
+                color = valueColour,
+                softWrap = false,
+            )
+            lead?.let {
+                Text(
+                    leadText(it),
+                    modifier = Modifier.alignByBaseline(),
+                    fontFamily = Fonts.sans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = sizes.lead,
+                    color = when {
+                        it > 0 -> theme.ahead
+                        it < 0 -> theme.behind
+                        else -> theme.muted
+                    },
+                    softWrap = false,
+                )
+            }
+        }
     }
+}
+
+/** A lead in pips as the panel shows it: "+32", "−6" (with a minus sign) or "0". */
+internal fun leadText(lead: Int): String = when {
+    lead > 0 -> "+$lead"
+    lead < 0 -> "\u2212${-lead}"
+    else -> "0"
 }
 
 /** A checker of [side]'s colour, to show which colour the player has. */

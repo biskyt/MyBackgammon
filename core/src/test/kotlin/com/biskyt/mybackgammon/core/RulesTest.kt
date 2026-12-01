@@ -22,6 +22,13 @@ class RulesTest {
     }
 
     @Test
+    fun `a double is two dice with the same number`() {
+        assertTrue(Rules.isDouble(listOf(6, 6)))
+        assertFalse(Rules.isDouble(listOf(6, 5)))
+        assertEquals(listOf(6, 6, 6, 6), Rules.diceToPlay(listOf(6, 6)))
+    }
+
+    @Test
     fun `an opening 3-1 can make the 5-point`() {
         val plays = Rules.legalPlays(Board.START, Side.WHITE, listOf(3, 1))
         assertTrue(plays.all { it.size == 2 })

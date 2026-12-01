@@ -28,6 +28,7 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
+import com.biskyt.mybackgammon.core.Rules
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.WinKind
 import com.biskyt.mybackgammon.ui.GameViewModel
@@ -153,8 +154,7 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         }
         // No buttons while a player moves: the moves are made on the board, and the turn ends by itself.
         is Phase.Moving -> {
-            val text = if (Matches.hasNoMove(match)) R.string.status_no_moves else R.string.status_rolled
-            (if (myTurn) context.getString(text, phase.dice[0], phase.dice[1]) else waiting) to emptyList()
+            (if (myTurn) rolledText(context, phase.dice, Matches.hasNoMove(match)) else waiting) to emptyList()
         }
         is Phase.Over -> resultText(context, match, phase, side) to listOf(
             PanelButton(context.getString(R.string.stats_title)) { vm.showStats(upsideDown) },
@@ -187,6 +187,19 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         score = match.score(side),
         buttons = buttons,
     )
+}
+
+/**
+ * The mover's status after a roll: "Your turn · rolled 5 and 3", or "No moves with 5 and 3" when [noMove]. A double
+ * is "double 6".
+ */
+internal fun rolledText(context: Context, dice: List<Int>, noMove: Boolean): String {
+    val roll = if (Rules.isDouble(dice)) {
+        context.getString(R.string.dice_double, dice[0])
+    } else {
+        context.getString(R.string.dice_pair, dice[0], dice[1])
+    }
+    return context.getString(if (noMove) R.string.status_no_moves else R.string.status_rolled, roll)
 }
 
 /** The win banner's words: "Toby wins a gammon!" and "2 points", or the match score when the match is won. */
