@@ -10,13 +10,12 @@
 - Tap a checker, then tap where it goes, or drag it. One tap can use both dice.
 - The turn ends by itself after the last move.
 - Undo, in the middle of the board, takes back moves until the next roll.
-- The dice tumble when you roll.
 - The checker you pick up has a gold ring that pulses.
 - Checkers fly to where they land, through each point on the way.
 - A hit stomps on the blot, which flies to the bar.
 - A banner shows who won each game.
 - A checker that cannot move shakes when you tap it.
-- The dice are bigger, with a new style, and always land on the roll.
+- The dice look like real dice and roll over their edges onto the roll.
 - The board is bigger and the player panels smaller.
 - The checkers stand out better from the points.
 - The stats show the pips from doubles.
