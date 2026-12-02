@@ -55,6 +55,10 @@ See also:
   (`PanelInfo.matchLength`).
   Beside the opponent's pips is the player's lead (the owner, 2026-12-01): "+32" in green when ahead (fewer pips
   left), "−6" in red when behind, "0" when level (`leadText`).
+- **The opening roll** (`Phase.Opening`, the owner, 2026-12-02): the app rolls nothing by itself. At the start of each
+  game, each player taps Roll in their own panel and rolls one die. It rolls in, then rests where that player's dice
+  go. The higher die moves first, with both dice as its roll. On a tie, both roll again (`Matches.openingRoll`). Both
+  opening dice stay where they landed until the first move (`UiState.opening`).
 - **The status after a roll** says "rolled 5 and 3", or "rolled double 6" for a double (`rolledText`).
 - **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
   makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the

@@ -54,8 +54,7 @@ class GameScreenUiTest {
     fun `a new match shows both players, their pips and the opponent's pips`() {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("New match").assertIsDisplayed()
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         // Each panel shows its own pips and the other player's: 167 four times in all.
         assertEquals(4, compose.onAllNodesWithText("167").fetchSemanticsNodes().size)
         compose.onNode(hasText("Your turn · rolled 3 and 1") and hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))).assertIsDisplayed()
@@ -65,8 +64,7 @@ class GameScreenUiTest {
     @Test
     fun `the score shows the match, and the points that win it`() {
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
         compose.onNode(hasText("MATCH") and white).assertIsDisplayed()
         compose.onNode(hasText("of 5") and white).assertIsDisplayed()
@@ -75,8 +73,7 @@ class GameScreenUiTest {
     @Test
     fun `a tap on the pips changes that panel to the men left, and back`() {
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
         val black = hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))
         compose.onNode(hasText("PIPS LEFT") and white).performClick()
@@ -91,10 +88,30 @@ class GameScreenUiTest {
     }
 
     @Test
-    fun `tap a checker, then tap a point, to move it`() {
+    fun `each player rolls their own die to start, and the higher die moves first`() {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Start").performClick()
         compose.waitForIdle()
+        val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
+        val black = hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))
+        // No roll is made for the players.
+        assertTrue(vm.state.value.match!!.game.phase is Phase.Opening)
+        compose.onNode(hasText("Roll to see who starts") and white).assertIsDisplayed()
+        compose.onNode(hasText("Roll to see who starts") and black).assertIsDisplayed()
+        compose.onNode(hasText("Roll") and white).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("You rolled 3 · waiting for Black") and white).assertIsDisplayed()
+        compose.onNode(hasText("Roll") and white).assertDoesNotExist()
+        compose.onNode(hasText("Roll") and black).performClick()
+        compose.waitForIdle()
+        // White's 3 beats Black's 1: White moves first, with both dice.
+        compose.onNode(hasText("Your turn · rolled 3 and 1") and white).assertIsDisplayed()
+    }
+
+    @Test
+    fun `tap a checker, then tap a point, to move it`() {
+        compose.setContent { AppRoot(vm) }
+        start()
         tapPoint(8)
         tapPoint(5)
         tapPoint(6)
@@ -111,8 +128,7 @@ class GameScreenUiTest {
     fun `each panel shows the lead in pips, and a double is named as a double`() {
         val doubles = viewModel(3, 1, 6, 6)
         compose.setContent { AppRoot(doubles) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         // Level at the start: each panel's lead and its score show 0.
         for (side in Side.entries) {
             compose.onAllNodes(hasText("0") and hasAnyAncestor(hasTestTag(panelTag(side)))).assertCountEquals(2)
@@ -133,8 +149,7 @@ class GameScreenUiTest {
     @Test
     fun `undo in the middle takes back the last play`() {
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         tapPoint(13)
         tapPoint(9) // both dice in one tap
         compose.waitForIdle()
@@ -147,8 +162,7 @@ class GameScreenUiTest {
     fun `taps follow the board when White plays clockwise`() {
         vm.setOptions(BoardOptions(whiteClockwise = true))
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         tapPoint(8)
         tapPoint(5)
         compose.waitForIdle()
@@ -159,8 +173,7 @@ class GameScreenUiTest {
     fun `with White at the top, the panels change places and taps follow the turned board`() {
         vm.setOptions(BoardOptions(top = Side.WHITE))
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
-        compose.waitForIdle()
+        start()
         val white = compose.onNodeWithTag(panelTag(Side.WHITE)).fetchSemanticsNode().boundsInRoot
         val black = compose.onNodeWithTag(panelTag(Side.BLACK)).fetchSemanticsNode().boundsInRoot
         assertTrue(white.top < black.top)
@@ -168,6 +181,14 @@ class GameScreenUiTest {
         tapPoint(5)
         compose.waitForIdle()
         assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+    }
+
+    /** Starts the match from the New match screen, and makes the opening roll: White, then Black. */
+    private fun start() {
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        for (side in Side.entries) compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(side)))).performClick()
+        compose.waitForIdle()
     }
 
     /** Taps the middle of [point]'s column on the board. */

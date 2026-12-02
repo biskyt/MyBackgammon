@@ -178,8 +178,11 @@ internal fun diePose(face: Int, motion: DieMotion, tumble: Float): Spin {
     // same roll is turned round the z axis to that heading.
     return Spin.z(-motion.heading) * Spin.x(left * motion.roll * QUARTER) *
         Spin.z(motion.heading + motion.twist * (1f + 3f * left)) *
-        FACES.first { it.value == face }.rest
+        restOf(face)
 }
+
+/** The turn that puts [face] on top. */
+private fun restOf(face: Int): Spin = FACES.first { it.value == face }.rest
 
 /** The value on top of a die turned by [pose]. */
 internal fun topFace(pose: Spin): Int = FACES.maxBy { (pose * it.normal).z }.value
@@ -268,6 +271,25 @@ internal fun DrawScope.drawDice(l: BoardLayout, theme: BoardTheme, turn: Side, m
             if (dim) drawContext.canvas.saveLayer(Rect(at, side * 1.6f), DIM)
             drawDie(at, side, place.pose, turn == Side.BLACK, theme)
             if (dim) drawContext.canvas.restore()
+        }
+    }
+}
+
+/**
+ * The opening roll: each player's one die, in their own half of the board and facing them. It rolls in as a die of
+ * a turn does ([rolls], one motion each), and then rests. The higher die then rolls again with the other one, as the
+ * first roll of the game.
+ */
+internal fun DrawScope.drawOpeningDice(l: BoardLayout, theme: BoardTheme, opening: Phase.Opening, rolls: Map<Side, Rolling>) {
+    val dieSize = l.die * PAIR
+    for (side in Side.entries) {
+        val face = opening.of(side) ?: continue
+        val rolling = rolls.getValue(side)
+        val motion = rolling.motions.first()
+        val centre = l.diceCentre(side)
+        rotate(side.facing, centre) {
+            val at = centre + motion.offset(rolling.tumble) * dieSize
+            drawDie(at, dieSize, diePose(face, motion, rolling.tumble), side == Side.BLACK, theme)
         }
     }
 }

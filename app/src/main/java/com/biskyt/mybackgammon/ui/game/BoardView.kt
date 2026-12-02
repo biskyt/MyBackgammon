@@ -78,6 +78,7 @@ import com.biskyt.mybackgammon.core.Game
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Rules
 import com.biskyt.mybackgammon.core.Side
+import com.biskyt.mybackgammon.ui.OpeningDice
 import com.biskyt.mybackgammon.ui.Play
 import com.biskyt.mybackgammon.ui.Refusal
 import com.biskyt.mybackgammon.ui.theme.BoardTheme
@@ -114,6 +115,7 @@ fun BoardView(
     game: Game,
     picked: Target?,
     rolledAt: Long?,
+    opening: OpeningDice?,
     gameKey: Any,
     bottom: Side,
     clockwise: Boolean,
@@ -133,7 +135,8 @@ fun BoardView(
     val dragStart by rememberUpdatedState(onDragStart)
     val drop by rememberUpdatedState(onDrop)
     val description = stringResource(R.string.board_description)
-    val turn = game.turn
+    // No one has the turn in the opening roll: the point numbers face the player at the bottom.
+    val turn = if (game.phase is Phase.Opening) bottom else game.turn
     val rollClock = rememberRollClock(rolledAt, (game.phase as? Phase.Moving)?.dice)
     val pulse = rememberPulse(picked != null)
     // One layout for the taps, the landings and the Undo button, made again only when the size or the direction changes.
@@ -185,13 +188,27 @@ fun BoardView(
             drawCheckers(l, theme, game, picked, Effects(flying.landing.flights, refused?.target, refusedShake.value))
             drawCube(l, theme, game, bottom, measurer)
         }
-        // The dice in a layer of their own: their tumble draws only this layer again.
-        (game.phase as? Phase.Moving)?.let { moving ->
+        // The dice in a layer of their own: their tumble draws only this layer again. The first turn's dice show where
+        // the opening roll left them, until the first move.
+        (game.phase as? Phase.Moving)?.takeIf { opening == null }?.let { moving ->
             // Each roll's dice move their own way: the seed is new for each roll, in each match.
             val seed = rolledAt ?: 0L
             val motions = remember(seed) { dieMotions(seed) }
             Canvas(Modifier.fillMaxSize()) {
                 drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, Rolling(rollClock.value, motions))
+            }
+        }
+        // The opening roll's dice, each with its own roll clock, in a layer of their own as they roll.
+        opening?.let { shown ->
+            val rolls = Side.entries.associateWith { side ->
+                val at = shown.rolledAt[side]
+                val clock = rememberRollClock(at, shown.dice.of(side)?.let(::listOf))
+                val motions = remember(at) { dieMotions(at ?: 0L) }
+                clock to motions
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                val rolling = rolls.mapValues { (_, it) -> Rolling(it.first.value, it.second) }
+                drawOpeningDice(BoardLayout(size.width, size.height, clockwise), theme, shown.dice, rolling)
             }
         }
         // The flying checkers in a layer of their own: the animation draws only this layer again.

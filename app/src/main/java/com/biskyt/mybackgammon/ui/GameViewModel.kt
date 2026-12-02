@@ -47,9 +47,20 @@ data class UiState(
      * the "No moves" banner and the turn pass all time from it, so they agree after a rebuild of the screen.
      */
     val rolledAt: Long? = null,
+    /**
+     * The opening roll's dice on the board: while each player rolls their die, and then until the first move of the
+     * game, so that both players see both dice. Null at other times.
+     */
+    val opening: OpeningDice? = null,
     /** The players whose panel shows the checkers left in place of the pips left. */
     val menShown: Set<Side> = emptySet(),
 )
+
+/**
+ * The opening roll's dice: each player's die ([dice]), and when each one was rolled ([rolledAt]), from which it rolls
+ * in on the board.
+ */
+data class OpeningDice(val dice: Phase.Opening, val rolledAt: Map<Side, Long> = emptyMap())
 
 /** The moves of the last play, in order, by [side]: the board shows the checker going through each point on the way. */
 data class Play(val side: Side, val moves: List<Move>)
@@ -102,7 +113,7 @@ class GameViewModel(
 
     fun newMatch(white: String, black: String, length: Int) {
         settings.rememberMatch(white, black, length)
-        setMatch(Matches.start(white, black, length, dice))
+        setMatch(Matches.start(white, black, length))
         _state.update { it.copy(settingUp = false) }
     }
 
@@ -129,14 +140,29 @@ class GameViewModel(
     }
 
     /**
-     * A button in a panel. An action that is no longer open (a button pressed twice quickly, the second press after
+     * A button in [side]'s panel: in the opening roll, each player rolls their own die. An action that is no longer open (a button pressed twice quickly, the second press after
      * the first changed the game) does nothing.
      */
-    fun act(action: Action) {
+    fun act(action: Action, side: Side) {
         val match = _state.value.match ?: return
-        if (!Matches.isOpen(match, action)) return
+        if (action !in Matches.actions(match, side)) return
         // Every action in a panel starts a new part of the game: no undo goes back past it (a roll stays rolled).
-        setMatch(Matches.perform(match, action, dice))
+        val next = Matches.perform(match, action, side, dice)
+        val opening = _state.value.opening?.takeIf { match.game.phase is Phase.Opening && action == Action.ROLL }
+        setMatch(next, opening = opening?.let { OpeningDice(openingDiceOf(next), it.rolledAt + (side to SystemClock.uptimeMillis())) })
+    }
+
+    /** The opening roll's dice of [match]: the opening, or each player's die once the first turn starts with them. */
+    private fun openingDiceOf(match: MatchState): Phase.Opening = when (val phase = match.game.phase) {
+        is Phase.Opening -> phase
+        is Phase.Moving -> {
+            val turn = match.game.turn
+
+            // The first player moves with their own die first, then the other player's.
+            fun of(side: Side) = if (side == turn) phase.dice[0] else phase.dice[1]
+            Phase.Opening(of(Side.WHITE), of(Side.BLACK))
+        }
+        else -> Phase.Opening()
     }
 
     /**
@@ -223,10 +249,23 @@ class GameViewModel(
      * Puts [match] in play, with [undo] as the plays to take back (none, unless a play or an undo gives them). The
      * stats take in its finished games. A roll with no legal move passes by itself.
      */
-    private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList(), play: Play? = null) {
+    private fun setMatch(
+        match: MatchState,
+        undo: List<MatchState> = emptyList(),
+        play: Play? = null,
+        opening: OpeningDice? = (match.game.phase as? Phase.Opening)?.let { OpeningDice(it) },
+    ) {
         _state.update {
             val rolledAt = if (isNewRoll(it.match, match)) SystemClock.uptimeMillis() else it.rolledAt
-            it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo, lastPlay = play, rolledAt = rolledAt)
+            it.copy(
+                match = match,
+                picked = null,
+                stats = it.stats.record(match),
+                undo = undo,
+                lastPlay = play,
+                rolledAt = rolledAt,
+                opening = opening,
+            )
         }
         changed.trySend(Unit)
         passIfStuck(match)
