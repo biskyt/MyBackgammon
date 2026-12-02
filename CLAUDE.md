@@ -76,6 +76,9 @@ See also:
   the stomp, then flies to the bar. A dragged checker flies from the finger. A new game or match does not fly.
 - **Win banner** (`Banner`, with `win`): "Toby wins a gammon!" with the points (or the match score) springs up in
   the middle of the board with gold sparks, facing the winner.
+- **Gammon and backgammon** (`Celebration`, `CelebrationLayer`, the owner, 2026-12-02): behind the win banner,
+  confetti falls over the board toward the winner, for 3.5 s after a gammon. A backgammon has more confetti and five
+  bursts of fireworks, for 5 s. A single win has only the banner's sparks.
 - **Double banner** (`Banner`, `BannerKind.DOUBLE`, the owner, 2026-12-02): when a player doubles, a banner with "Sam
   doubles to 2" and "Take or drop?" appears with gold sparks. It is in the half of the board of the player who must
   answer, and faces them, so the cube stays in view. It pulses until they take or drop, and so does their Take button

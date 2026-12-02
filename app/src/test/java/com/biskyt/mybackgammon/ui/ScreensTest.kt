@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -19,6 +20,7 @@ import com.biskyt.mybackgammon.core.board
 import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
+import com.biskyt.mybackgammon.ui.game.CELEBRATION_TAG
 import com.biskyt.mybackgammon.ui.game.Target
 import com.biskyt.mybackgammon.ui.theme.Look
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -76,9 +78,11 @@ class ScreensTest {
         val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
         vm.tap(Target.Point(1))
         vm.tap(Target.Off)
+        // Part of the way through the gammon's confetti.
+        compose.mainClock.autoAdvance = false
         compose.setContent { AppRoot(vm) }
+        compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithText("Toby wins a gammon!").assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("screenshots/win.png")
     }
 
@@ -159,6 +163,25 @@ class ScreensTest {
         vm.act(Action.TAKE, Side.WHITE)
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithText("Take or drop?").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `a backgammon is celebrated with confetti and fireworks`() {
+        settings.options = BoardOptions()
+        // Black has a checker in White's home: White's last bear-off wins a backgammon.
+        val end = board(white = mapOf(1 to 1), black = mapOf(3 to 1, 20 to 14), whiteOff = 14)
+        val game = Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))
+        MatchStore(dir).save(MatchState("Toby", "Sam", 5, game))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        vm.tap(Target.Point(1))
+        vm.tap(Target.Off)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { AppRoot(vm) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Toby wins a backgammon!").assertIsDisplayed()
+        compose.onNodeWithTag(CELEBRATION_TAG).assertExists()
+        compose.onRoot().captureRoboImage("screenshots/backgammon.png")
     }
 
     @Test

@@ -139,7 +139,7 @@ internal class DieMotion(val heading: Float, val roll: Float, val twist: Float, 
  */
 internal fun dieMotions(seed: Long): List<DieMotion> {
     val random = Random(seed)
-    fun between(from: Float, to: Float) = from + random.nextFloat() * (to - from)
+    fun between(from: Float, to: Float) = random.between(from, to)
     return List(2) { i ->
         // The left die moves up and to the right, the right die up and to the left.
         val inward = if (i == 0) 1f else -1f
@@ -152,6 +152,9 @@ internal fun dieMotions(seed: Long): List<DieMotion> {
         )
     }
 }
+
+/** A number from [from] to [to], at random. */
+internal fun Random.between(from: Float, to: Float): Float = from + nextFloat() * (to - from)
 
 /** The largest angle from straight up at which a die rolls in, in radians (about 26°). */
 private const val MAX_HEADING = 0.45f
