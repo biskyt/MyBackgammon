@@ -25,6 +25,7 @@
     <string name="status_waiting">Waiting for %1$s</string>
     <string name="status_double_offered">%1$s doubles to %2$d</string>
     <string name="status_waiting_answer">Waiting for %1$s to answer</string>
+    <string name="double_question">Take or drop?</string>
 
     <string name="result_you_win">You win</string>
     <string name="result_you_win_gammon">You win a gammon</string>

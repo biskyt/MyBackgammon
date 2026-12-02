@@ -21,6 +21,7 @@
 - The dice look like real dice, and each one rolls its own way over its edges.
 - A double rolls two dice, which then split into four.
 - A banner says when a player has no moves, or no more moves after a move.
+- A banner tells a player when the other player doubles.
 - Tap the pips left to see the men left instead.
 - The score shows the match points to win, such as "0 of 5".
 - The stats show the game in play too.
