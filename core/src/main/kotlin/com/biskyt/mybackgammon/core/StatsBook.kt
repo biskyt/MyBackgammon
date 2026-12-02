@@ -87,6 +87,32 @@ object Totals {
         return listOf(a, b).map { name -> totals.firstOrNull { key(it.name) == key(name) } ?: PlayerTotals(name) }
     }
 
+    /**
+     * Each player's stats in the game of [match] on the board: the dice so far, with the hits of the turn in play, and
+     * the cube. Once the game is over, its result counts too, as the match counts it.
+     */
+    fun forGame(match: MatchState): List<PlayerTotals> {
+        val game = match.game
+        val over = (game.phase as? Phase.Over)?.result
+        val moving = game.phase as? Phase.Moving
+        return Side.entries.map { side ->
+            // The hits of a turn go into the game's stats when it ends: count those of the turn in play here.
+            val playing = if (moving != null && game.turn == side) moving.made.count { it.hit } else 0
+            val dice = game.stats[side].let { it.copy(hits = it.hits + playing) }
+            val won = over?.winner == side
+            PlayerTotals(
+                match.name(side),
+                games = if (over != null) 1 else 0,
+                gamesWon = if (won) 1 else 0,
+                points = if (won) over.points else 0,
+                gammons = if (won && over.kind == WinKind.GAMMON) 1 else 0,
+                backgammons = if (won && over.kind == WinKind.BACKGAMMON) 1 else 0,
+                highestCube = game.cube.value,
+                dice = dice,
+            )
+        }
+    }
+
     private fun key(name: String) = name.trim().lowercase()
 
     private fun add(t: PlayerTotals, match: MatchSummary, side: Side): PlayerTotals {

@@ -131,7 +131,8 @@ object Matches {
         return when (val phase = game.phase) {
             Phase.ToRoll -> if (mine) setOfNotNull(Action.ROLL, Action.DOUBLE.takeIf { canDouble(state) }) else emptySet()
             Phase.DoubleOffered -> if (mine) emptySet() else setOf(Action.TAKE, Action.DROP)
-            // Moves are made on the board. The turn ends by itself after the last one (see [play]).
+            // Moves are made on the board. The turn ends by itself after the last die, or the app ends it when no move is
+            // left (see [play] and [mustPass]).
             is Phase.Moving -> emptySet()
             is Phase.Over -> if (state.winner == null) setOf(Action.NEXT_GAME) else emptySet()
         }
@@ -149,8 +150,13 @@ object Matches {
         Action.NEXT_GAME -> nextGame(state, dice)
     }
 
-    /** True when the player to move has no legal move with this roll. */
-    fun hasNoMove(state: MatchState): Boolean = turn(state)?.noMove == true
+    /**
+     * True when the player to move must pass with dice not used: no legal move is left, with no move at all or after
+     * some moves. The turn then waits, so that the players see why it ends, and the app ends it.
+     */
+    fun mustPass(state: MatchState): Boolean = canEndTurn(state) && !usedAllDice(state)
+
+    private fun usedAllDice(state: MatchState): Boolean = (state.game.phase as? Phase.Moving)?.let { it.made.size == it.faces.size } == true
 
     /** True when a checker at [from] (board numbers, see [Side]) can move now. */
     fun canMoveFrom(state: MatchState, from: Int): Boolean = nextMoves(state).any { it.from == from }
@@ -212,15 +218,18 @@ object Matches {
 
     /**
      * Moves the checker at [from] to [to] with one or more legal moves (the fewest), as one tap does. Each move on the
-     * way is made, and a checker it lands on alone is hit. When the play is then whole, the turn ends. Null when the
+     * way is made, and a checker it lands on alone is hit. The turn ends as [play] says. Null when the
      * checker cannot get there.
      */
     fun play(state: MatchState, from: Int, to: Int): MatchState? = pathTo(state, from, to)?.let { play(state, it) }
 
-    /** Makes the legal moves of [path] one after the other (from [pathTo]); when the play is then whole, the turn ends. */
+    /**
+     * Makes the legal moves of [path] one after the other (from [pathTo]). When the play has then used every die, the
+     * turn ends. When no move is left for the dice not used, the turn waits (see [mustPass]).
+     */
     fun play(state: MatchState, path: List<Move>): MatchState {
         val after = path.fold(state, ::move)
-        return if (canEndTurn(after)) endTurn(after) else after
+        return if (usedAllDice(after)) endTurn(after) else after
     }
 
     /**

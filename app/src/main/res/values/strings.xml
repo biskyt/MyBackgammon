@@ -5,14 +5,17 @@
 
     <!-- The player panels -->
     <string name="pips_left">PIPS LEFT</string>
-    <string name="match_to">MATCH TO %1$d</string>
-    <string name="match_unlimited">UNLIMITED</string>
-    <string name="match_to_crawford">MATCH TO %1$d · CRAWFORD</string>
+    <string name="match_label">MATCH</string>
+    <string name="match_crawford">MATCH · CRAWFORD</string>
+    <string name="match_of">of %1$d</string>
+    <string name="men_left">MEN LEFT</string>
+    <string name="count_change">Change between pips left and men left</string>
     <string name="menu">Menu</string>
 
     <string name="status_to_roll">Your turn</string>
     <string name="status_rolled">Your turn · rolled %1$s</string>
-    <string name="no_move_title">No moves for %1$s</string>
+    <string name="no_move_title">No moves available</string>
+    <string name="no_more_moves_title">No more moves available</string>
     <string name="no_move_detail">Rolled %1$s · the turn passes</string>
     <string name="dice_pair" tools:ignore="PluralsCandidate">%1$d and %2$d</string>
     <string name="dice_double" tools:ignore="PluralsCandidate">double %1$d</string>
@@ -80,6 +83,7 @@
 
     <!-- Stats -->
     <string name="stats_title">Stats</string>
+    <string name="stats_this_game">This game</string>
     <string name="stats_this_match">This match</string>
     <string name="stats_pair">%1$s v %2$s</string>
     <string name="stats_all">All players</string>

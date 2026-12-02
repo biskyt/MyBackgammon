@@ -24,7 +24,6 @@ class Turn(private val start: Board, private val side: Side, dice: List<Int>) {
         ?.takeIf { high -> Rules.singleMoves(start, side, high).isNotEmpty() }
 
     /** True when the player has no legal move at all. */
-    val noMove: Boolean get() = toUse == 0
 
     /** The moves that can come next, after the legal moves [made] since the start of the turn. */
     fun nextMoves(made: List<Move>): List<Move> {

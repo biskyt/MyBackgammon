@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -53,15 +54,22 @@ data class PanelInfo(
     val status: String,
     /** True for the player who must act now: their panel has the accent frame and their status the accent colour. */
     val active: Boolean,
-    val pips: Int,
+    /** The player's pips left, or checkers left when [showMen]. */
+    val count: Int,
     val opponentName: String,
-    val opponentPips: Int,
+    val opponentCount: Int,
+    /** True when the panel shows the checkers left in place of the pips left. A tap on either count changes it. */
+    val showMen: Boolean,
+    /** "MATCH", or "MATCH · CRAWFORD" in the Crawford game. */
     val scoreLabel: String,
     val score: Int,
+    /** The points that win the match, or null for a match with no limit. */
+    val matchLength: Int?,
     val buttons: List<PanelButton>,
+    val onCount: () -> Unit,
 ) {
-    /** The player's lead in pips, beside the opponent's pips: more than 0 when ahead (fewer pips left). */
-    val lead: Int get() = opponentPips - pips
+    /** The player's lead, beside the opponent's count: more than 0 when ahead (fewer left). */
+    val lead: Int get() = opponentCount - count
 }
 
 /** The sizes of a panel: [compact] is for a short screen, as on a folded phone held sideways. */
@@ -126,23 +134,24 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sizes.gap / 2)) {
+            // A tap on either count changes both between pips left and checkers left.
+            val countClick = Modifier.clickable(onClickLabel = stringResource(R.string.count_change), onClick = info.onCount)
             Figure(
-                label = stringResource(R.string.pips_left),
-                value = "${info.pips}",
+                label = stringResource(if (info.showMen) R.string.men_left else R.string.pips_left),
+                value = "${info.count}",
                 valueSize = sizes.pips,
                 sizes = sizes,
-                modifier = Modifier.widthIn(min = 72.dp),
+                modifier = countClick.widthIn(min = 72.dp),
             )
             Box(Modifier.width(1.dp).height(sizes.height * 0.55f).background(Color.White.copy(alpha = 0.12f)))
             Figure(
                 label = info.opponentName.uppercase(),
-                value = "${info.opponentPips}",
+                value = "${info.opponentCount}",
                 valueSize = sizes.opponentPips,
                 valueColour = theme.opponentPips,
                 sizes = sizes,
-                modifier = Modifier.widthIn(min = 64.dp),
-                lead = info.lead,
-            )
+                modifier = countClick.widthIn(min = 64.dp),
+            ) { Lead(info.lead, sizes) }
         }
         Figure(
             label = info.scoreLabel,
@@ -150,7 +159,10 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
             valueSize = sizes.pips,
             sizes = sizes,
             modifier = Modifier.widthIn(min = 64.dp),
-        )
+        ) {
+            // "of 5": the points that win the match, less clear than the score.
+            info.matchLength?.let { Small(stringResource(R.string.match_of, it), theme.muted, sizes) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(sizes.button, theme, onMenu)
             info.buttons.forEach { PanelActionButton(it, sizes, theme) }
@@ -166,7 +178,7 @@ private fun Figure(
     sizes: PanelSizes,
     modifier: Modifier = Modifier,
     valueColour: Color = LocalBoardTheme.current.text,
-    lead: Int? = null,
+    after: @Composable RowScope.() -> Unit = {},
 ) {
     val theme = LocalBoardTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -193,26 +205,38 @@ private fun Figure(
                 color = valueColour,
                 softWrap = false,
             )
-            lead?.let {
-                Text(
-                    leadText(it),
-                    modifier = Modifier.alignByBaseline(),
-                    fontFamily = Fonts.sans,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = sizes.lead,
-                    color = when {
-                        it > 0 -> theme.ahead
-                        it < 0 -> theme.behind
-                        else -> theme.muted
-                    },
-                    softWrap = false,
-                )
-            }
+            after()
         }
     }
 }
 
-/** A lead in pips as the panel shows it: "+32", "−6" (with a minus sign) or "0". */
+/** The player's lead beside the opponent's count: green when ahead, red when behind. */
+@Composable
+private fun RowScope.Lead(lead: Int, sizes: PanelSizes) {
+    val theme = LocalBoardTheme.current
+    val colour = when {
+        lead > 0 -> theme.ahead
+        lead < 0 -> theme.behind
+        else -> theme.muted
+    }
+    Small(leadText(lead), colour, sizes)
+}
+
+/** Small bold text beside a figure, on its baseline. */
+@Composable
+private fun RowScope.Small(text: String, colour: Color, sizes: PanelSizes) {
+    Text(
+        text,
+        modifier = Modifier.alignByBaseline(),
+        fontFamily = Fonts.sans,
+        fontWeight = FontWeight.Bold,
+        fontSize = sizes.lead,
+        color = colour,
+        softWrap = false,
+    )
+}
+
+/** A lead in pips or checkers as the panel shows it: "+32", "−6" (with a minus sign) or "0". */
 internal fun leadText(lead: Int): String = when {
     lead > 0 -> "+$lead"
     lead < 0 -> "\u2212${-lead}"

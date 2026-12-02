@@ -19,7 +19,10 @@
 - A checker that cannot move shakes when you tap it.
 - The dice look like real dice, and each one rolls its own way over its edges.
 - A double rolls two dice, which then split into four.
-- A banner says when a player has no moves.
+- A banner says when a player has no moves, or no more moves after a move.
+- Tap the pips left to see the men left instead.
+- The score shows the match points to win, such as "0 of 5".
+- The stats show the game in play too.
 - The board is bigger and the player panels smaller.
 - The checkers stand out better from the points.
 - The stats show the pips from doubles.

@@ -80,7 +80,7 @@ class RulesTest {
     fun `no entry means no move`() {
         val b = board(white = mapOf(6 to 5), black = (19..24).associateWith { 2 }, whiteBar = 1)
         assertEquals(listOf(emptyList<Move>()), Rules.legalPlays(b, Side.WHITE, listOf(3, 5)))
-        assertTrue(Turn(b, Side.WHITE, listOf(3, 5)).noMove)
+        assertEquals(0, Turn(b, Side.WHITE, listOf(3, 5)).toUse)
         assertTrue(Turn(b, Side.WHITE, listOf(3, 5)).isComplete(emptyList()))
     }
 

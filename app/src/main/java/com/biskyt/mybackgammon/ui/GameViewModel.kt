@@ -47,6 +47,8 @@ data class UiState(
      * the "No moves" banner and the turn pass all time from it, so they agree after a rebuild of the screen.
      */
     val rolledAt: Long? = null,
+    /** The players whose panel shows the checkers left in place of the pips left. */
+    val menShown: Set<Side> = emptySet(),
 )
 
 /** The moves of the last play, in order, by [side]: the board shows the checker going through each point on the way. */
@@ -79,7 +81,7 @@ class GameViewModel(
 
     init {
         viewModelScope.launch(io) { changed.consumeEach { saveNow() } }
-        _state.value.match?.let(::passIfNoMove)
+        _state.value.match?.let(::passIfStuck)
     }
 
     /**
@@ -146,15 +148,21 @@ class GameViewModel(
         setMatch(undo.lastOrNull() ?: return, undo.dropLast(1))
     }
 
+    /** [side]'s panel changes between the pips left and the checkers left. */
+    fun changeCount(side: Side) = _state.update {
+        it.copy(menShown = if (side in it.menShown) it.menShown - side else it.menShown + side)
+    }
+
     /**
-     * With no legal move for the roll in [match], the turn passes once the dice have stopped and the "No moves" banner
-     * has shown for [NO_MOVE_READ_MS].
+     * With no legal move left for the roll in [match] (none at all, or none after some moves), the turn passes once the
+     * dice have stopped and the "No moves" banner has shown for [NO_MOVE_READ_MS].
      */
-    private fun passIfNoMove(match: MatchState) {
-        if (!Matches.hasNoMove(match)) return
+    private fun passIfStuck(match: MatchState) {
+        if (!Matches.mustPass(match)) return
         viewModelScope.launch {
             delay(untilDiceStop(_state.value.rolledAt, (match.game.phase as Phase.Moving).dice) + NO_MOVE_READ_MS)
-            if (_state.value.match === match) setMatch(Matches.endTurn(match))
+            // Undo keeps what it had: it takes back the last play, as after a turn that ended by itself.
+            if (_state.value.match === match) setMatch(Matches.endTurn(match), _state.value.undo)
         }
     }
 
@@ -221,7 +229,7 @@ class GameViewModel(
             it.copy(match = match, picked = null, stats = it.stats.record(match), undo = undo, lastPlay = play, rolledAt = rolledAt)
         }
         changed.trySend(Unit)
-        passIfNoMove(match)
+        passIfStuck(match)
     }
 
     /** True when [new] shows a roll that [old] did not have: not one that Undo brought back. */
