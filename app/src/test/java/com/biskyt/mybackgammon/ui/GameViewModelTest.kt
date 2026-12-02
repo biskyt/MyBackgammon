@@ -190,6 +190,23 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `a turn with no more moves waits, passes, and Undo still takes back the move`() {
+        // White's 6 takes the last checker from 13 to 7. The 5 from 7 lands on 2, which Black holds.
+        val end = board(white = mapOf(13 to 1), black = mapOf(2 to 2, 20 to 13), whiteOff = 14)
+        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        MatchStore(dir).save(start.copy(game = start.game.copy(board = end, turn = Side.WHITE, phase = Phase.ToRoll)))
+        val vm = vm(5, 6)
+        vm.act(Action.ROLL)
+        vm.tap(Target.Point(13))
+        vm.tap(Target.Point(7))
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn) // the turn waits
+        ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS)
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        vm.undo()
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 13))
+    }
+
+    @Test
     fun `a new roll notes its time, and moves and Undo keep it`() {
         val vm = vm(3, 1, 6, 5)
         vm.newMatch("Ann", "Bob", 5)

@@ -63,6 +63,34 @@ class GameScreenUiTest {
     }
 
     @Test
+    fun `the score shows the match, and the points that win it`() {
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
+        compose.onNode(hasText("MATCH") and white).assertIsDisplayed()
+        compose.onNode(hasText("of 5") and white).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap on the pips changes that panel to the men left, and back`() {
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
+        val black = hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))
+        compose.onNode(hasText("PIPS LEFT") and white).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("MEN LEFT") and white).assertIsDisplayed()
+        compose.onAllNodes(hasText("15") and white).assertCountEquals(2)
+        // Only that panel changed.
+        compose.onNode(hasText("PIPS LEFT") and black).assertIsDisplayed()
+        compose.onNode(hasText("MEN LEFT") and white).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("PIPS LEFT") and white).assertIsDisplayed()
+    }
+
+    @Test
     fun `tap a checker, then tap a point, to move it`() {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Start").performClick()

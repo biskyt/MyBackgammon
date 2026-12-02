@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Action
+import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
@@ -65,7 +66,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 14.dp),
         ) {
             PlayerPanel(
-                panelInfo(vm, match, top, upsideDown = true),
+                panelInfo(vm, match, top, upsideDown = true, state.menShown),
                 sizes,
                 onMenu = { menuUpsideDown = true },
                 modifier = Modifier.upsideDown(true).testTag(panelTag(top)),
@@ -99,7 +100,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 }
                 // No move for the roll: once the dice stop, a banner says so to the mover, before the turn passes. It shows
                 // in the half of the board away from the dice, so the dice and the bar stay in view.
-                (match.game.phase as? Phase.Moving)?.takeIf { Matches.hasNoMove(match) }?.let { moving ->
+                (match.game.phase as? Phase.Moving)?.takeIf { Matches.mustPass(match) }?.let { moving ->
                     val turn = match.game.turn
                     // The board is turned round on the screen when White sits at the top: right is then left.
                     // Only the half matters, so any board size gives it.
@@ -109,12 +110,12 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                         Modifier.fillMaxHeight().fillMaxWidth(0.5f).align(if (diceOnRight) Alignment.CenterStart else Alignment.CenterEnd),
                         contentAlignment = Alignment.Center,
                     ) {
-                        key(match.id, match.gameNumber, moving) { NoMoveBanner(match, moving, state.rolledAt, upsideDown = turn == top) }
+                        key(match.id, match.gameNumber, moving) { NoMoveBanner(moving, state.rolledAt, upsideDown = turn == top) }
                     }
                 }
             }
             PlayerPanel(
-                panelInfo(vm, match, top.other, upsideDown = false),
+                panelInfo(vm, match, top.other, upsideDown = false, state.menShown),
                 sizes,
                 onMenu = { menuUpsideDown = false },
                 modifier = Modifier.testTag(panelTag(top.other)),
@@ -143,7 +144,7 @@ private val COMPACT_BELOW = 480.dp
 
 /** What [side]'s panel shows now: its status, figures and the buttons for what that player can do. */
 @Composable
-private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDown: Boolean): PanelInfo {
+private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDown: Boolean, menShown: Set<Side>): PanelInfo {
     val context = LocalContext.current
     val game = match.game
     val phase = game.phase
@@ -189,22 +190,24 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         Phase.DoubleOffered -> !myTurn
         else -> myTurn
     }
-    val scoreLabel = when {
-        match.length == 0 -> R.string.match_unlimited
-        game.crawford -> R.string.match_to_crawford
-        else -> R.string.match_to
-    }
+    val scoreLabel = if (game.crawford) R.string.match_crawford else R.string.match_label
+    // A tap on the count changes the panel between pips left and checkers left (not borne off).
+    val showMen = side in menShown
+    fun count(of: Side) = if (showMen) Board.CHECKERS - game.board.off(of) else game.board.pipCount(of)
     return PanelInfo(
         side = side,
         name = match.name(side),
         status = status,
         active = accent,
-        pips = game.board.pipCount(side),
+        count = count(side),
         opponentName = match.name(other),
-        opponentPips = game.board.pipCount(other),
-        scoreLabel = context.getString(scoreLabel, match.length),
+        opponentCount = count(other),
+        showMen = showMen,
+        scoreLabel = context.getString(scoreLabel),
         score = match.score(side),
+        matchLength = match.length.takeIf { it > 0 },
         buttons = buttons,
+        onCount = { vm.changeCount(side) },
     )
 }
 
@@ -219,11 +222,11 @@ private fun rollText(context: Context, dice: List<Int>): String = if (Rules.isDo
 }
 
 /**
- * "No moves for Sam", once the dice of a roll with no move stop (see [rollMs]). The banner stays until the turn passes
- * (`GameViewModel.NO_MOVE_READ_MS` after the dice stop).
+ * "No moves available", or "No more moves available" after some moves, once the dice of the roll stop (see [rollMs]).
+ * The banner stays until the turn passes (`GameViewModel.NO_MOVE_READ_MS` after the dice stop).
  */
 @Composable
-private fun NoMoveBanner(match: MatchState, moving: Phase.Moving, rolledAt: Long?, upsideDown: Boolean) {
+private fun NoMoveBanner(moving: Phase.Moving, rolledAt: Long?, upsideDown: Boolean) {
     // Timed from the roll, as the dice are: after a turn of the phone, it shows when the dice stop, or at once.
     var stopped by remember { mutableStateOf(untilDiceStop(rolledAt, moving.dice) == 0L) }
     LaunchedEffect(Unit) {
@@ -233,7 +236,7 @@ private fun NoMoveBanner(match: MatchState, moving: Phase.Moving, rolledAt: Long
     if (!stopped) return
     val context = LocalContext.current
     Banner(
-        title = stringResource(R.string.no_move_title, match.name(match.game.turn)),
+        title = stringResource(if (moving.made.isEmpty()) R.string.no_move_title else R.string.no_more_moves_title),
         detail = stringResource(R.string.no_move_detail, rollText(context, moving.dice)),
         upsideDown = upsideDown,
         kind = BannerKind.NO_MOVE,

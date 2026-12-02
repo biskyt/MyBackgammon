@@ -50,14 +50,18 @@ See also:
   still faces its player. The menu and Stats face the player who opened them.
 - **Board options** (`data/BoardOptions.kt`, kept by `Settings.options`): the look, the way White plays and the seats.
 - **Each panel** shows the player's own pips left (large), the opponent's pips left (smaller and lighter), the match score and the buttons for that player.
+  A tap on either count changes that panel to the checkers left ("MEN LEFT") and back (`UiState.menShown`, the owner,
+  2026-12-02). The score's label is "MATCH", with "of 5" in small text for a match to 5 points
+  (`PanelInfo.matchLength`).
   Beside the opponent's pips is the player's lead (the owner, 2026-12-01): "+32" in green when ahead (fewer pips
   left), "−6" in red when behind, "0" when level (`leadText`).
 - **The status after a roll** says "rolled 5 and 3", or "rolled double 6" for a double (`rolledText`).
 - **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
   makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
-  last move. With no legal move, the turn passes 2.2 seconds after the dice stop (`rollMs`, `NO_MOVE_READ_MS`). Once
-  the dice stop, a banner says "No moves for Sam" to the mover (the owner, 2026-12-01). It springs up and shakes, in
-  the half of the board away from the dice, so the dice and the bar stay in view (`NoMoveBanner`).
+  last move. With no legal move left (none at all, or none after some moves: `Matches.mustPass`), the turn waits, and
+  passes 2.2 seconds after the dice stop, or after the move that leaves no more moves (`rollMs`, `NO_MOVE_READ_MS`). Once the dice stop, a banner says "No moves
+  available" or "No more moves available" to the mover (the owner, 2026-12-02). It springs up and shakes, in the half
+  of the board away from the dice, so the dice and the bar stay in view (`NoMoveBanner`).
 - **Undo** is one round button in the middle of the tray, for both players. It takes back plays, also into the
   previous player's turn, until the next roll. It never takes back a roll or a finished game.
 - **Direction:** White plays anticlockwise (home bottom right, the default) or clockwise (home bottom left), on the
@@ -78,15 +82,16 @@ See also:
   2026-12-01). The dice, the "No moves" banner and the turn pass all time from the roll (`UiState.rolledAt`), so they
   agree after a turn of the phone. This is only a picture: the roll is made first, by `SecureDice`. The spots are a quarter of the face
   from each edge, and sunk into the face.
-- **Panels** are 70 dp high (48 dp on a short screen), so the board has more room. "· CRAWFORD" goes after the match
-  length in the Crawford game.
+- **Panels** are 70 dp high (48 dp on a short screen), so the board has more room. The score's label is "MATCH ·
+  CRAWFORD" in the Crawford game.
 - **Contrast:** white checkers have a dark rim and black ones a light rim. The Classic look's light points are bone,
   darker than the white checkers.
 - **The panel of the player who must act now** always has the accent frame, also while they move.
 - **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a pulsing gold ring and glow.
 - **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.
 - **Foldable phones (Galaxy Z Fold 6):** the open screen in either orientation, and the cover screen held sideways. A narrow screen held upright shows "Turn your phone sideways".
-- **Stats:** this match, each pair of players and all players, with Clear stats (after a question).
+- **Stats:** the game in play (its cube and dice, `Totals.forGame`), this match, each pair of players and all players,
+  with Clear stats (after a question).
 
 ## Gotchas
 - **Board numbers** (core/Board.kt): points 1 to 24. White moves from 24 down to 1, Black from 1 up to 24. White's bar is 25 and its off is 0. Black's bar is 0 and its off is 25. `Target` (ui/game/BoardLayout.kt) keeps the bar and the tray apart from the points, so one number never means two places.

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.MatchState
+import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.PlayerTotals
 import com.biskyt.mybackgammon.core.StatsBook
 import com.biskyt.mybackgammon.core.Totals
@@ -45,11 +46,12 @@ import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
 import java.util.Locale
 
-/** What the Stats screen shows: the match in play, all matches of its two players, or every player. */
-private enum class StatsView { MATCH, PAIR, ALL }
+/** What the Stats screen shows: the game in play, the match in play, all matches of its two players, or every player. */
+private enum class StatsView { GAME, MATCH, PAIR, ALL }
 
 /**
- * The stats: this match, these two players' totals, or every player's totals, and Clear stats (after a question).
+ * The stats: the game in play, this match, these two players' totals, or every player's totals, and Clear stats (after
+ * a question).
  * [upsideDown] turns it to face the player at the top, when they opened it.
  */
 @Composable
@@ -58,16 +60,21 @@ fun StatsScreen(book: StatsBook, match: MatchState?, upsideDown: Boolean, onClea
     var view by rememberSaveable { mutableStateOf(if (match != null) StatsView.MATCH else StatsView.ALL) }
     var asking by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = onClose)
-    // The matches that count in this view. With none, the screen says so, in place of a table of zeros.
-    val counted = when (view) {
-        StatsView.MATCH -> listOfNotNull(match?.let(book::summaryOf))
-        StatsView.PAIR -> match?.let { m -> book.matches.filter { Totals.isPair(it, m.white, m.black) } }.orEmpty()
-        StatsView.ALL -> book.matches
-    }
-    val players = when {
-        counted.isEmpty() -> emptyList()
-        view == StatsView.ALL || match == null -> Totals.byPlayer(counted)
-        else -> Totals.forPair(counted, match.white, match.black)
+    // The players' stats in this view. With none, the screen says so, in place of a table of zeros.
+    val players = if (view == StatsView.GAME) {
+        match?.let(Totals::forGame).orEmpty()
+    } else {
+        // The finished matches that count in this view.
+        val counted = when (view) {
+            StatsView.MATCH -> listOfNotNull(match?.let(book::summaryOf))
+            StatsView.PAIR -> match?.let { m -> book.matches.filter { Totals.isPair(it, m.white, m.black) } }.orEmpty()
+            else -> book.matches
+        }
+        when {
+            counted.isEmpty() -> emptyList()
+            view == StatsView.ALL || match == null -> Totals.byPlayer(counted)
+            else -> Totals.forPair(counted, match.white, match.black)
+        }
     }
     Box(Modifier.fillMaxSize().background(theme.screen).safeDrawingPadding().upsideDown(upsideDown)) {
         Column(
@@ -82,6 +89,7 @@ fun StatsScreen(book: StatsBook, match: MatchState?, upsideDown: Boolean, onClea
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (match != null) {
+                    Choice(view == StatsView.GAME, stringResource(R.string.stats_this_game)) { view = StatsView.GAME }
                     Choice(view == StatsView.MATCH, stringResource(R.string.stats_this_match)) { view = StatsView.MATCH }
                     Choice(view == StatsView.PAIR, stringResource(R.string.stats_pair, match.white, match.black)) { view = StatsView.PAIR }
                 }
@@ -90,7 +98,13 @@ fun StatsScreen(book: StatsBook, match: MatchState?, upsideDown: Boolean, onClea
             if (players.isEmpty()) {
                 Text(stringResource(R.string.stats_none), fontFamily = Fonts.sans, fontSize = 17.sp, color = theme.muted)
             } else {
-                StatsTable(players, showMatches = view != StatsView.MATCH)
+                // A game in play has no result yet: its rows show once it is over.
+                StatsTable(
+                    players,
+                    showGames = view != StatsView.GAME || match?.game?.phase is Phase.Over,
+                    showMatches =
+                    view == StatsView.PAIR || view == StatsView.ALL
+                )
             }
         }
     }
@@ -121,9 +135,9 @@ private class StatRow(val label: String, val values: List<String>)
 
 /** The players side by side, a row for each stat. Many players scroll sideways. */
 @Composable
-private fun StatsTable(players: List<PlayerTotals>, showMatches: Boolean) {
+private fun StatsTable(players: List<PlayerTotals>, showGames: Boolean, showMatches: Boolean) {
     val theme = LocalBoardTheme.current
-    val rows = statRows(players, showMatches)
+    val rows = statRows(players, showGames, showMatches)
     val shape = RoundedCornerShape(16.dp)
     Box(Modifier.fillMaxWidth().background(theme.panel.vertical(), shape).padding(20.dp).horizontalScroll(rememberScrollState())) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -161,27 +175,32 @@ private fun Cell(text: String, header: Boolean = false) {
 }
 
 @Composable
-private fun statRows(players: List<PlayerTotals>, showMatches: Boolean): List<StatRow> {
+private fun statRows(players: List<PlayerTotals>, showGames: Boolean, showMatches: Boolean): List<StatRow> {
     fun row(label: String, value: (PlayerTotals) -> Any) = StatRow(label, players.map { "${value(it)}" })
     val faces = (1..6).map { face ->
         row(stringResource(R.string.stat_face, face)) { p -> "${p.dice.faces[face - 1]} (${p.dice.facePercent(face)}%)" }
     }
     val each = { p: PlayerTotals -> "%.1f".format(Locale.getDefault(), p.dice.pipsPerRoll) }
-    return listOfNotNull(
-        if (showMatches) row(stringResource(R.string.stat_matches)) { it.matches } else null,
-        if (showMatches) row(stringResource(R.string.stat_matches_won)) { it.matchesWon } else null,
-        row(stringResource(R.string.stat_games)) { it.games },
-        row(stringResource(R.string.stat_games_won)) { it.gamesWon },
-        row(stringResource(R.string.stat_points)) { it.points },
-        row(stringResource(R.string.stat_gammons)) { it.gammons },
-        row(stringResource(R.string.stat_backgammons)) { it.backgammons },
-        row(stringResource(R.string.stat_highest_cube)) { it.highestCube },
-        row(stringResource(R.string.stat_rolls)) { it.dice.rolls },
-        row(stringResource(R.string.stat_doubles)) { it.dice.doubles },
-        row(stringResource(R.string.stat_double_pips)) { it.dice.doublePips },
-        row(stringResource(R.string.stat_pips_rolled)) { it.dice.pipsRolled },
-        row(stringResource(R.string.stat_pips_each_roll), each),
-        row(stringResource(R.string.stat_hits)) { it.dice.hits },
-        row(stringResource(R.string.stat_turns)) { it.dice.turns },
-    ) + faces
+    return buildList {
+        if (showMatches) {
+            add(row(stringResource(R.string.stat_matches)) { it.matches })
+            add(row(stringResource(R.string.stat_matches_won)) { it.matchesWon })
+        }
+        if (showGames) {
+            add(row(stringResource(R.string.stat_games)) { it.games })
+            add(row(stringResource(R.string.stat_games_won)) { it.gamesWon })
+            add(row(stringResource(R.string.stat_points)) { it.points })
+            add(row(stringResource(R.string.stat_gammons)) { it.gammons })
+            add(row(stringResource(R.string.stat_backgammons)) { it.backgammons })
+        }
+        add(row(stringResource(R.string.stat_highest_cube)) { it.highestCube })
+        add(row(stringResource(R.string.stat_rolls)) { it.dice.rolls })
+        add(row(stringResource(R.string.stat_doubles)) { it.dice.doubles })
+        add(row(stringResource(R.string.stat_double_pips)) { it.dice.doublePips })
+        add(row(stringResource(R.string.stat_pips_rolled)) { it.dice.pipsRolled })
+        add(row(stringResource(R.string.stat_pips_each_roll), each))
+        add(row(stringResource(R.string.stat_hits)) { it.dice.hits })
+        add(row(stringResource(R.string.stat_turns)) { it.dice.turns })
+        addAll(faces)
+    }
 }

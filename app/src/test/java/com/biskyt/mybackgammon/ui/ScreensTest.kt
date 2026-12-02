@@ -1,9 +1,12 @@
 package com.biskyt.mybackgammon.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.FixedDice
@@ -90,17 +93,38 @@ class ScreensTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { AppRoot(vm) }
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("No moves for Toby").assertDoesNotExist()
+        compose.onNodeWithText("No moves available").assertDoesNotExist()
         // The dice stop at 1.1 s: the banner shows, until the turn passes 2.2 s later (the view model's own timer).
         compose.mainClock.advanceTimeBy(1_500)
-        compose.onNodeWithText("No moves for Toby").assertIsDisplayed()
+        compose.onNodeWithText("No moves available").assertIsDisplayed()
         compose.onNodeWithText("Rolled 5 and 3 · the turn passes").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/no-move.png")
         assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
         ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS)
         compose.mainClock.advanceTimeBy(100)
         assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
-        compose.onNodeWithText("No moves for Toby").assertDoesNotExist()
+        compose.onNodeWithText("No moves available").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `no more moves after a move shows a banner, then the turn passes`() {
+        settings.options = BoardOptions()
+        // White's 6 takes the last checker from 13 to 7. The 5 from 7 lands on 2, which Black holds.
+        val end = board(white = mapOf(13 to 1), black = mapOf(2 to 2, 20 to 13), whiteOff = 14)
+        MatchStore(dir).save(MatchState("Toby", "Sam", 5, Game(end, Side.WHITE, Phase.ToRoll)))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(5, 6), io = Dispatchers.Unconfined)
+        vm.act(Action.ROLL)
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS) // the dice stop
+        vm.tap(Target.Point(13))
+        vm.tap(Target.Point(7))
+        assertEquals(Side.WHITE, vm.state.value.match!!.game.turn)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("No more moves available").assertIsDisplayed()
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
+        compose.waitForIdle()
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        compose.onNodeWithText("No more moves available").assertDoesNotExist()
     }
 
     @Test
@@ -137,6 +161,28 @@ class ScreensTest {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Games won").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/stats.png")
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `the stats of the game in play`() {
+        settings.options = BoardOptions()
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(3, 1, 6, 6), io = Dispatchers.Unconfined)
+        vm.newMatch("Toby", "Sam", 5)
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        vm.act(Action.ROLL)
+        vm.showStats(upsideDown = false)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("This game").performClick()
+        compose.waitForIdle()
+        // The game has no result yet: its cube and dice only, with Sam's double 6.
+        compose.onNodeWithText("Games won").assertDoesNotExist()
+        compose.onNodeWithText("Doubles rolled").assertIsDisplayed()
+        compose.onAllNodesWithText("24").assertCountEquals(2) // Sam's pips from doubles and pips rolled
+        compose.onRoot().captureRoboImage("screenshots/stats-game.png")
     }
 
     /** The design's position: Toby (White) to move with 5 and 3, the checker on 13 picked up, Sam's checker on the bar. */

@@ -73,6 +73,8 @@ class MatchTest {
         val match = MatchState("Ann", "Bob", 5, Game(b, Side.WHITE, Phase.Moving(listOf(3, 1), b)))
         assertEquals(listOf(mv(13, 12, 1), mv(12, 9, 3)), Matches.pathTo(match, 13, 9))
         val hit = Matches.play(match, 13, 10)!!
+        // The hit counts in the game's stats while the turn is still in play.
+        assertEquals(1, Totals.forGame(hit).first { it.name == hit.name(hit.game.turn) }.dice.hits)
         assertEquals(1, hit.game.board.bar(Side.BLACK))
         assertEquals(1, Matches.play(hit, 10, 9)!!.game.board.count(Side.WHITE, 9))
     }
@@ -96,6 +98,36 @@ class MatchTest {
         val b = board(white = mapOf(2 to 1, 1 to 1), black = mapOf(20 to 15), whiteOff = 13)
         val match = MatchState("Ann", "Bob", 5, Game(b, Side.WHITE, Phase.Moving(listOf(5, 3), b)))
         assertEquals(listOf(mv(2, 0, 3)), Matches.pathTo(match, 2, 0))
+    }
+
+    @Test
+    fun `a turn with no move left after a move waits, so the app can show why it ends`() {
+        // White's 6 takes the last checker from 13 to 7. The 5 from 7 lands on 2, which Black holds.
+        val b = board(white = mapOf(13 to 1), black = mapOf(2 to 2), whiteOff = 14)
+        val match = MatchState("Ann", "Bob", 5, Game(b, Side.WHITE, Phase.Moving(listOf(5, 6), b)))
+        assertFalse(Matches.mustPass(match))
+        val stuck = Matches.play(match, 13, 7)!!
+        assertEquals(Side.WHITE, stuck.game.turn)
+        assertTrue(Matches.mustPass(stuck))
+        // A play that uses every die still ends the turn by itself.
+        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        assertEquals(Side.BLACK, Matches.play(Matches.play(start, 8, 5)!!, 6, 5)!!.game.turn)
+    }
+
+    @Test
+    fun `the game in play gives each player its dice and the cube`() {
+        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val (ann, bob) = Totals.forGame(start)
+        assertEquals("Ann", ann.name)
+        assertEquals(1, ann.dice.rolls)
+        assertEquals(0, bob.dice.rolls)
+        assertEquals(1, bob.highestCube)
+        // Once the game is over, its result counts too: Bob doubles after Ann's play, and Ann drops.
+        val over = Matches.drop(Matches.double(Matches.play(Matches.play(start, 8, 5)!!, 6, 5)!!))
+        val (annOver, bobOver) = Totals.forGame(over)
+        assertEquals(0, annOver.gamesWon)
+        assertEquals(1, bobOver.gamesWon)
+        assertEquals(1, annOver.dice.rolls)
     }
 
     @Test

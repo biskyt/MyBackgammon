@@ -45,8 +45,8 @@ enum class BannerKind(val titleSize: TextUnit, val padH: Dp, val padV: Dp) {
     WIN(34.sp, 32.dp, 18.dp),
 
     /**
-     * No move for a roll: "No moves for Sam", with the roll. It shakes from side to side, as a checker that cannot
-     * move does. It is smaller, as it fits in one half of the board.
+     * No move for a roll: "No moves available" (or "No more moves available" after some moves), with the roll. It
+     * shakes from side to side, as a checker that cannot move does. It is smaller, as it fits in one half of the board.
      */
     NO_MOVE(26.sp, 24.dp, 14.dp),
 }
