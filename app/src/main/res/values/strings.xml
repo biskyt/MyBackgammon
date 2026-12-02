@@ -13,6 +13,9 @@
     <string name="menu">Menu</string>
 
     <string name="status_to_roll">Your turn</string>
+    <string name="status_opening">Roll to see who starts</string>
+    <string name="status_opening_rolled">You rolled %1$d · waiting for %2$s</string>
+    <string name="status_opening_tie">A tie at %1$d · roll again</string>
     <string name="status_rolled">Your turn · rolled %1$s</string>
     <string name="no_move_title">No moves available</string>
     <string name="no_more_moves_title">No more moves available</string>

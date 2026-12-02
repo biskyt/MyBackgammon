@@ -7,7 +7,7 @@ import org.junit.Test
 class StatsBookTest {
     @Test
     fun `a match counts from its first finished game`() {
-        val match = Matches.start("Ann", "Bob", 3, FixedDice(3, 1), id = 1)
+        val match = Matches.start("Ann", "Bob", 3, id = 1).opened(FixedDice(3, 1))
         assertEquals(StatsBook(), StatsBook().record(match))
         val book = StatsBook().record(blackWinsByDrop(match))
         assertEquals(1, book.matches.size)
@@ -16,9 +16,9 @@ class StatsBookTest {
 
     @Test
     fun `the same match is kept once, with its newest games`() {
-        var match = blackWinsByDrop(Matches.start("Ann", "Bob", 3, FixedDice(3, 1), id = 1))
+        var match = blackWinsByDrop(Matches.start("Ann", "Bob", 3, id = 1).opened(FixedDice(3, 1)))
         var book = StatsBook().record(match)
-        match = blackWinsByDrop(Matches.nextGame(match, FixedDice(3, 1)))
+        match = blackWinsByDrop(Matches.nextGame(match).opened(FixedDice(3, 1)))
         book = book.record(match)
         assertEquals(1, book.matches.size)
         assertEquals(2, book.matches[0].games.size)
@@ -26,8 +26,8 @@ class StatsBookTest {
 
     @Test
     fun `totals add up by name, in either colour`() {
-        val first = blackWinsByDrop(Matches.start("Ann", "Bob", 1, FixedDice(3, 1), id = 1))
-        val second = blackWinsByDrop(Matches.start("bob ", "Ann", 1, FixedDice(3, 1), id = 2))
+        val first = blackWinsByDrop(Matches.start("Ann", "Bob", 1, id = 1).opened(FixedDice(3, 1)))
+        val second = blackWinsByDrop(Matches.start("bob ", "Ann", 1, id = 2).opened(FixedDice(3, 1)))
         val book = StatsBook().record(first).record(second)
         val (ann, bob) = Totals.forPair(book.matches, "Ann", "Bob")
         assertEquals(2, ann.matches)
@@ -43,10 +43,10 @@ class StatsBookTest {
 
     @Test
     fun `a match keeps its place in the book as it goes on`() {
-        var first = blackWinsByDrop(Matches.start("Ann", "Bob", 5, FixedDice(3, 1), id = 1))
-        val second = blackWinsByDrop(Matches.start("Cat", "Dan", 5, FixedDice(3, 1), id = 2))
+        var first = blackWinsByDrop(Matches.start("Ann", "Bob", 5, id = 1).opened(FixedDice(3, 1)))
+        val second = blackWinsByDrop(Matches.start("Cat", "Dan", 5, id = 2).opened(FixedDice(3, 1)))
         var book = StatsBook().record(first).record(second)
-        first = blackWinsByDrop(Matches.nextGame(first, FixedDice(3, 1)))
+        first = blackWinsByDrop(Matches.nextGame(first).opened(FixedDice(3, 1)))
         book = book.record(first)
         assertEquals(listOf(1L, 2L), book.matches.map { it.id })
         assertEquals(listOf("Ann", "Bob", "Cat", "Dan"), Totals.byPlayer(book.matches).map { it.name })
@@ -54,7 +54,7 @@ class StatsBookTest {
 
     @Test
     fun `the book stays the same object until a game ends`() {
-        val match = blackWinsByDrop(Matches.start("Ann", "Bob", 3, FixedDice(3, 1), id = 1))
+        val match = blackWinsByDrop(Matches.start("Ann", "Bob", 3, id = 1).opened(FixedDice(3, 1)))
         val book = StatsBook().record(match)
         assert(book.record(match) === book)
     }
@@ -80,11 +80,11 @@ class StatsBookTest {
 
     @Test
     fun `clear stats leaves out the games of the match in play that finished before it`() {
-        var match = blackWinsByDrop(Matches.start("Ann", "Bob", 5, FixedDice(3, 1), id = 1))
+        var match = blackWinsByDrop(Matches.start("Ann", "Bob", 5, id = 1).opened(FixedDice(3, 1)))
         var book = StatsBook().record(match).cleared(match)
         assertEquals(emptyList<MatchSummary>(), book.matches)
         assertNull(book.summaryOf(match))
-        match = blackWinsByDrop(Matches.nextGame(match, FixedDice(3, 1)))
+        match = blackWinsByDrop(Matches.nextGame(match).opened(FixedDice(3, 1)))
         book = book.record(match)
         assertEquals(1, book.matches.single().games.size)
     }

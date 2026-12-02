@@ -128,6 +128,18 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `the opening roll`() {
+        settings.options = BoardOptions()
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(5), io = Dispatchers.Unconfined)
+        vm.newMatch("Toby", "Sam", 5)
+        vm.act(Action.ROLL, Side.BLACK)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("You rolled 5 · waiting for Toby").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("screenshots/opening.png")
+    }
+
+    @Test
     @Config(qualifiers = COVER_UPRIGHT)
     fun `folded and upright asks to turn the phone`() {
         compose.setContent { AppRoot(vm(BoardOptions())) }
@@ -151,6 +163,7 @@ class ScreensTest {
         settings.options = BoardOptions()
         val vm = GameViewModel(MatchStore(dir), settings, FixedDice(3, 1), io = Dispatchers.Unconfined)
         vm.newMatch("Toby", "Sam", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
@@ -169,6 +182,7 @@ class ScreensTest {
         settings.options = BoardOptions()
         val vm = GameViewModel(MatchStore(dir), settings, FixedDice(3, 1, 6, 6), io = Dispatchers.Unconfined)
         vm.newMatch("Toby", "Sam", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))

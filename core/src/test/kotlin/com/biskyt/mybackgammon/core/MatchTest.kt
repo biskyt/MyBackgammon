@@ -10,7 +10,7 @@ import org.junit.Test
 class MatchTest {
     @Test
     fun `the opening roll rolls again on a tie and the higher die moves first`() {
-        val match = Matches.start("Ann", "Bob", 5, FixedDice(4, 4, 2, 5))
+        val match = Matches.start("Ann", "Bob", 5).opened(FixedDice(4, 4, 2, 5))
         assertEquals(Side.BLACK, match.game.turn)
         assertEquals(Phase.Moving(listOf(5, 2), Board.START), match.game.phase)
         assertEquals(1, match.game.stats.black.rolls)
@@ -19,7 +19,7 @@ class MatchTest {
 
     @Test
     fun `a turn is roll, move, then end`() {
-        var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         assertFalse(Matches.canEndTurn(match))
         match = Matches.move(match, mv(8, 5, 3))
         match = Matches.move(match, mv(6, 5, 1))
@@ -28,30 +28,50 @@ class MatchTest {
         assertEquals(Side.BLACK, match.game.turn)
         assertEquals(Phase.ToRoll, match.game.phase)
         assertTrue(Matches.canDouble(match))
-        match = Matches.roll(match, FixedDice(6, 6))
+        match = Matches.roll(match, Side.BLACK, FixedDice(6, 6))
         assertEquals(1, match.game.stats.black.doubles)
         assertEquals(24, match.game.stats.black.pipsRolled)
         assertEquals(2, match.game.stats.black.faces[5])
     }
 
     @Test
+    fun `each player rolls one die to start, again on a tie, and the higher die moves first`() {
+        var match = Matches.start("Ann", "Bob", 5)
+        assertTrue(match.game.phase is Phase.Opening)
+        assertEquals(setOf(Action.ROLL), Matches.actions(match, Side.WHITE))
+        assertEquals(setOf(Action.ROLL), Matches.actions(match, Side.BLACK))
+        match = Matches.openingRoll(match, Side.BLACK, FixedDice(4))
+        assertEquals(emptySet<Action>(), Matches.actions(match, Side.BLACK)) // Bob waits for Ann
+        match = Matches.openingRoll(match, Side.WHITE, FixedDice(4))
+        // A tie: both roll again, and the first new roll clears the other die.
+        assertEquals(Phase.Opening(4, 4), match.game.phase)
+        match = Matches.openingRoll(match, Side.WHITE, FixedDice(2))
+        assertEquals(Phase.Opening(2, null), match.game.phase)
+        match = Matches.openingRoll(match, Side.BLACK, FixedDice(5))
+        assertEquals(Side.BLACK, match.game.turn)
+        assertEquals(Phase.Moving(listOf(5, 2), Board.START), match.game.phase)
+        assertEquals(1, match.game.stats.black.rolls)
+        assertEquals(0, match.game.stats.white.rolls)
+    }
+
+    @Test
     fun `each player has the actions of their part of the turn`() {
-        var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         assertEquals(emptySet<Action>(), Matches.actions(match, Side.WHITE)) // moves are made on the board
         assertEquals(emptySet<Action>(), Matches.actions(match, Side.BLACK))
         match = Matches.play(match, 8, 5)!!
         match = Matches.play(match, 6, 5)!!
         assertEquals(setOf(Action.ROLL, Action.DOUBLE), Matches.actions(match, Side.BLACK))
-        match = Matches.perform(match, Action.DOUBLE, FixedDice())
+        match = Matches.perform(match, Action.DOUBLE, Side.BLACK, FixedDice())
         assertEquals(setOf(Action.TAKE, Action.DROP), Matches.actions(match, Side.WHITE))
-        assertFalse(Matches.isOpen(match, Action.ROLL))
-        match = Matches.perform(match, Action.DROP, FixedDice())
+        assertTrue(Side.entries.none { Action.ROLL in Matches.actions(match, it) })
+        match = Matches.perform(match, Action.DROP, Side.WHITE, FixedDice())
         assertEquals(setOf(Action.NEXT_GAME), Matches.actions(match, Side.WHITE))
     }
 
     @Test
     fun `the turn ends by itself after the last move`() {
-        var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         match = Matches.play(match, 8, 5)!!
         assertEquals(Side.WHITE, match.game.turn) // one die left
         match = Matches.play(match, 6, 5)!!
@@ -61,7 +81,7 @@ class MatchTest {
 
     @Test
     fun `one tap plays both dice with one checker`() {
-        val match = Matches.play(Matches.start("Ann", "Bob", 5, FixedDice(3, 1)), 13, 9)!!
+        val match = Matches.play(Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1)), 13, 9)!!
         assertEquals(1, match.game.board.count(Side.WHITE, 9))
         assertEquals(4, match.game.board.count(Side.WHITE, 13))
         assertEquals(Side.BLACK, match.game.turn) // both dice used: the turn ended
@@ -82,7 +102,7 @@ class MatchTest {
     @Test
     fun `a double plays up to four moves in one tap`() {
         val match = Matches.play(
-            Matches.start("Ann", "Bob", 5, FixedDice(6, 5)).let {
+            Matches.start("Ann", "Bob", 5).opened(FixedDice(6, 5)).let {
                 it.copy(game = it.game.copy(phase = Phase.Moving(listOf(2, 2), Board.START)))
             },
             13,
@@ -110,13 +130,13 @@ class MatchTest {
         assertEquals(Side.WHITE, stuck.game.turn)
         assertTrue(Matches.mustPass(stuck))
         // A play that uses every die still ends the turn by itself.
-        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val start = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         assertEquals(Side.BLACK, Matches.play(Matches.play(start, 8, 5)!!, 6, 5)!!.game.turn)
     }
 
     @Test
     fun `the game in play gives each player its dice and the cube`() {
-        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val start = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         val (ann, bob) = Totals.forGame(start)
         assertEquals("Ann", ann.name)
         assertEquals(1, ann.dice.rolls)
@@ -132,13 +152,13 @@ class MatchTest {
 
     @Test
     fun `no path, no move`() {
-        val match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         assertNull(Matches.play(match, 13, 2))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `an illegal move is refused`() {
-        Matches.move(Matches.start("Ann", "Bob", 5, FixedDice(3, 1)), mv(24, 20, 4))
+        Matches.move(Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1)), mv(24, 20, 4))
     }
 
     @Test
@@ -186,7 +206,7 @@ class MatchTest {
         match = match.copy(game = match.game.copy(cube = Cube(2, Side.BLACK)))
         match = Matches.drop(Matches.double(match))
         assertEquals(2, match.score(Side.BLACK))
-        match = Matches.nextGame(match, FixedDice(3, 1))
+        match = Matches.nextGame(match).opened(FixedDice(3, 1))
         assertTrue(match.game.crawford)
         // White wins the Crawford game by bearing off its last checker.
         val end = board(white = mapOf(1 to 1), black = mapOf(20 to 15), whiteOff = 14)
@@ -194,7 +214,7 @@ class MatchTest {
         match = Matches.move(match, mv(1, 0, 2)) // the higher die: either die bears it off
         assertEquals(2, match.score(Side.WHITE)) // a gammon: Black bore off none
         assertNull(match.winner)
-        match = Matches.nextGame(match, FixedDice(3, 1))
+        match = Matches.nextGame(match).opened(FixedDice(3, 1))
         assertFalse(match.game.crawford)
     }
 
@@ -216,12 +236,12 @@ class MatchTest {
         var match = toRoll(length = 0)
         match = Matches.drop(Matches.double(match))
         assertNull(match.winner)
-        assertFalse(Matches.nextGame(match, FixedDice(3, 1)).game.crawford)
+        assertFalse(Matches.nextGame(match).opened(FixedDice(3, 1)).game.crawford)
     }
 
     @Test
     fun `a match saves to JSON and back`() {
-        var match = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         match = Matches.move(match, mv(8, 5, 3))
         val json = Json.encodeToString(MatchState.serializer(), match)
         assertEquals(match, Json.decodeFromString(MatchState.serializer(), json))
@@ -229,7 +249,7 @@ class MatchTest {
 
     /** A match where Black is to roll, after White's opening 3-1. */
     private fun toRoll(length: Int = 5): MatchState {
-        var match = Matches.start("Ann", "Bob", length, FixedDice(3, 1))
+        var match = Matches.start("Ann", "Bob", length).opened(FixedDice(3, 1))
         match = Matches.move(match, mv(8, 5, 3))
         match = Matches.move(match, mv(6, 5, 1))
         return Matches.endTurn(match)

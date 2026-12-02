@@ -10,6 +10,7 @@ import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.board
 import com.biskyt.mybackgammon.core.mv
+import com.biskyt.mybackgammon.core.opened
 import com.biskyt.mybackgammon.data.MatchStore
 import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.Target
@@ -43,6 +44,7 @@ class GameViewModelTest {
     fun `a new match starts with the opening roll`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         val match = vm.state.value.match!!
         assertEquals("Ann", match.white)
         assertEquals(Side.WHITE, match.game.turn)
@@ -53,6 +55,7 @@ class GameViewModelTest {
     fun `tap a checker, then tap where it goes`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         assertEquals(Target.Point(8), vm.state.value.picked)
         vm.tap(Target.Point(5))
@@ -64,6 +67,7 @@ class GameViewModelTest {
     fun `a tap where the checker cannot go puts it down and moves nothing`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(2)) // 6 pips: no die
         assertEquals(Board.START, vm.state.value.match!!.game.board)
@@ -74,6 +78,7 @@ class GameViewModelTest {
     fun `a tap on a checker that cannot move does not pick it up`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(12)) // Black's checkers
         assertNull(vm.state.value.picked)
     }
@@ -82,6 +87,7 @@ class GameViewModelTest {
     fun `a drag moves the checker, and a drop elsewhere puts it back`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.dragStart(Target.Point(13))
         vm.endDrag(Target.Point(3))
         assertEquals(Board.START, vm.state.value.match!!.game.board)
@@ -95,6 +101,7 @@ class GameViewModelTest {
     fun `double and take`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
@@ -103,7 +110,7 @@ class GameViewModelTest {
         assertEquals(Phase.DoubleOffered, vm.state.value.match!!.game.phase)
         vm.act(Action.TAKE)
         assertEquals(Cube(2, Side.WHITE), vm.state.value.match!!.game.cube)
-        vm.act(Action.TAKE) // pressed twice: ignored
+        vm.act(Action.TAKE, Side.WHITE) // pressed twice: ignored
         assertEquals(Cube(2, Side.WHITE), vm.state.value.match!!.game.cube)
     }
 
@@ -111,6 +118,7 @@ class GameViewModelTest {
     fun `the match is saved and comes back`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 7)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         val again = vm()
@@ -124,6 +132,7 @@ class GameViewModelTest {
     fun `a finished game goes into the stats, which are kept and can be cleared`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
@@ -143,6 +152,7 @@ class GameViewModelTest {
     fun `the stats open facing the player who asked`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.showStats(upsideDown = true)
         assertEquals(true, vm.state.value.statsUpsideDown)
         vm.closeStats()
@@ -153,6 +163,7 @@ class GameViewModelTest {
     fun `undo takes back plays, also into the previous player's turn, until the next roll`() {
         val vm = vm(3, 1, 6, 5)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(8))
         vm.tap(Target.Point(5))
         vm.tap(Target.Point(6))
@@ -175,7 +186,7 @@ class GameViewModelTest {
     @Test
     fun `with no legal move the turn passes once the dice stop and the banner has shown`() {
         // Black is on the bar, and needs point 6 to enter with a 6. White holds point 6.
-        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val start = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         val board = board(white = mapOf(6 to 2, 13 to 13), black = mapOf(1 to 14), blackBar = 1)
         MatchStore(dir).save(start.copy(game = start.game.copy(board = board, turn = Side.BLACK, phase = Phase.ToRoll)))
         val vm = vm(6, 6)
@@ -193,7 +204,7 @@ class GameViewModelTest {
     fun `a turn with no more moves waits, passes, and Undo still takes back the move`() {
         // White's 6 takes the last checker from 13 to 7. The 5 from 7 lands on 2, which Black holds.
         val end = board(white = mapOf(13 to 1), black = mapOf(2 to 2, 20 to 13), whiteOff = 14)
-        val start = Matches.start("Ann", "Bob", 5, FixedDice(3, 1))
+        val start = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         MatchStore(dir).save(start.copy(game = start.game.copy(board = end, turn = Side.WHITE, phase = Phase.ToRoll)))
         val vm = vm(5, 6)
         vm.act(Action.ROLL)
@@ -207,9 +218,33 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `each opening die notes when it was rolled, until the first turn starts`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        assertTrue(vm.state.value.match!!.game.phase is Phase.Opening)
+        assertNull(vm.state.value.rolledAt) // nothing rolled by itself
+        vm.act(Action.ROLL, Side.BLACK)
+        assertEquals(setOf(Side.BLACK), vm.state.value.opening!!.rolledAt.keys)
+        // A second roll by Black is not open: Black waits for White.
+        vm.act(Action.ROLL, Side.BLACK)
+        assertEquals(Phase.Opening(black = 3), vm.state.value.match!!.game.phase)
+        vm.act(Action.ROLL, Side.WHITE)
+        // Black's 3 beats White's 1: Black's turn starts, and both opening dice stay where they landed.
+        assertEquals(Side.BLACK, vm.state.value.match!!.game.turn)
+        assertNotNull(vm.state.value.rolledAt)
+        assertEquals(Phase.Opening(white = 1, black = 3), vm.state.value.opening!!.dice)
+        assertEquals(Side.entries.toSet(), vm.state.value.opening!!.rolledAt.keys)
+        // The first move takes them away: the turn's dice show from then on.
+        vm.tap(Target.Point(17))
+        vm.tap(Target.Point(20))
+        assertNull(vm.state.value.opening)
+    }
+
+    @Test
     fun `a new roll notes its time, and moves and Undo keep it`() {
         val vm = vm(3, 1, 6, 5)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         val opening = vm.state.value.rolledAt
         assertNotNull(opening)
         vm.tap(Target.Point(8))
@@ -232,7 +267,7 @@ class GameViewModelTest {
     @Test
     fun `a tap on the player's own checker that cannot move shakes it`() {
         // White rolled 6 and 5. The checkers on 6 cannot move: 1 and 0 are not open (Black holds 1, and White cannot bear off).
-        MatchStore(dir).save(Matches.start("Ann", "Bob", 5, FixedDice(6, 5)))
+        MatchStore(dir).save(Matches.start("Ann", "Bob", 5).opened(FixedDice(6, 5)))
         val again = vm()
         again.tap(Target.Point(6))
         val refused = again.state.value.refused
@@ -248,6 +283,7 @@ class GameViewModelTest {
     fun `a play keeps its moves for the board, an undo does not`() {
         val vm = vm(3, 1)
         vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
         vm.tap(Target.Point(13))
         vm.tap(Target.Point(9))
         assertEquals(Play(Side.WHITE, listOf(mv(13, 10, 3), mv(10, 9, 1))), vm.state.value.lastPlay)

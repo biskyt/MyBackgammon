@@ -76,6 +76,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                     game = match.game,
                     picked = state.picked,
                     rolledAt = state.rolledAt,
+                    opening = state.opening,
                     // The game number goes up only when the next game starts: the last bear-off still flies.
                     gameKey = match.id to match.gameNumber,
                     bottom = top.other,
@@ -152,9 +153,19 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
     val myTurn = game.turn == side
     val open = Matches.actions(match, side)
     fun button(action: Action, label: Int, primary: Boolean = false) =
-        PanelButton(context.getString(label), primary, enabled = action in open) { vm.act(action) }
+        PanelButton(context.getString(label), primary, enabled = action in open) { vm.act(action, side) }
     val waiting = context.getString(R.string.status_waiting, match.name(other))
     val (status, buttons) = when (phase) {
+        // The opening roll: each player rolls one die in their own panel.
+        is Phase.Opening -> {
+            val mine = phase.of(side)
+            val text = when {
+                phase.tie -> context.getString(R.string.status_opening_tie, mine)
+                mine == null -> context.getString(R.string.status_opening)
+                else -> context.getString(R.string.status_opening_rolled, mine, match.name(other))
+            }
+            text to listOfNotNull(button(Action.ROLL, R.string.button_roll, primary = true).takeIf { it.enabled })
+        }
         Phase.ToRoll -> if (myTurn) {
             context.getString(R.string.status_to_roll) to listOfNotNull(
                 button(Action.DOUBLE, R.string.button_double).takeIf { it.enabled },
@@ -186,6 +197,7 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         )
     }
     val accent = when (phase) {
+        is Phase.Opening -> phase.canRoll(side)
         is Phase.Over -> phase.result.winner == side
         Phase.DoubleOffered -> !myTurn
         else -> myTurn

@@ -19,3 +19,13 @@ class FixedDice(vararg faces: Int) : DiceRoller {
 }
 
 fun mv(from: Int, to: Int, die: Int, hit: Boolean = false) = Move(from, to, die, hit)
+
+/** The opening roll of [this] game, made with [dice]: White rolls first, then Black, again on a tie. */
+fun MatchState.opened(dice: DiceRoller): MatchState {
+    var state = this
+    while (true) {
+        val opening = state.game.phase as? Phase.Opening ?: return state
+        val side = Side.entries.first { opening.canRoll(it) }
+        state = Matches.openingRoll(state, side, dice)
+    }
+}

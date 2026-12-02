@@ -4,6 +4,7 @@
 
 - Play backgammon with two players on one device, face to face.
 - The dice are fully random.
+- Each player rolls their own die to see who starts each game.
 - Each player sees their own pips left and their opponent's.
 - Each panel shows how far ahead or behind the player is in pips.
 - A double shows as "rolled double 6".

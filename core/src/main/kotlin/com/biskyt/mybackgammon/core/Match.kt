@@ -24,6 +24,25 @@ data class Cube(val value: Int = 1, val owner: Side? = null)
 /** Where a game is in its turn. */
 @Serializable
 sealed class Phase {
+    /**
+     * The start of a game: each player rolls one die, with the Roll button in their own panel. The higher die moves
+     * first, with both dice as its roll. On a tie ([tie]) both roll again.
+     */
+    @Serializable
+    @SerialName("opening")
+    data class Opening(val white: Int? = null, val black: Int? = null) : Phase() {
+        fun of(side: Side): Int? = if (side == Side.WHITE) white else black
+
+        /** Both players rolled the same number: they roll again. */
+        val tie: Boolean get() = white != null && white == black
+
+        /** True when [side] can roll now: they did not roll yet, or both must roll again after a tie. */
+        fun canRoll(side: Side): Boolean = of(side) == null || tie
+
+        /** The opening with [side]'s die showing [face]. */
+        fun with(side: Side, face: Int): Opening = if (side == Side.WHITE) copy(white = face) else copy(black = face)
+    }
+
     /** The player whose turn it is rolls, or doubles first. */
     @Serializable
     @SerialName("roll")
@@ -95,30 +114,37 @@ enum class Action { ROLL, DOUBLE, TAKE, DROP, NEXT_GAME }
 object Matches {
     private const val MAX_CUBE = 64
 
-    /** A new match. The first game starts with the opening roll: see [openingGame]. */
-    fun start(white: String, black: String, length: Int, dice: DiceRoller, id: Long = System.currentTimeMillis()): MatchState =
-        MatchState(white, black, length, openingGame(crawford = false, dice), id = id)
+    /** A new match. The first game starts with the opening roll: see [Phase.Opening]. */
+    fun start(white: String, black: String, length: Int, id: Long = System.currentTimeMillis()): MatchState =
+        MatchState(white, black, length, openingGame(crawford = false), id = id)
 
     /**
-     * A new game. Each player rolls one die, again on a tie. The player with the higher die moves first, with both
-     * dice as their roll.
+     * A new game, before the opening roll. No one has the turn yet: the opening roll gives it, and until then [Game.turn]
+     * is White and means nothing.
      */
-    fun openingGame(crawford: Boolean, dice: DiceRoller): Game {
-        var white: Int
-        var black: Int
-        do {
-            white = dice.roll()
-            black = dice.roll()
-        } while (white == black)
+    fun openingGame(crawford: Boolean): Game = Game(board = Board.START, turn = Side.WHITE, phase = Phase.Opening(), crawford = crawford)
+
+    /**
+     * [side] rolls one die for the opening roll. Once both dice are rolled and differ, the player with the higher die
+     * moves, with both dice as their roll. After a tie, the first new roll clears the other player's die.
+     */
+    fun openingRoll(state: MatchState, side: Side, dice: DiceRoller): MatchState {
+        val game = state.game
+        val opening = game.phase as? Phase.Opening ?: error("Not the opening roll")
+        require(opening.canRoll(side)) { "This player rolled already" }
+        val after = (if (opening.tie) Phase.Opening() else opening).with(side, dice.roll())
+        val white = after.white
+        val black = after.black
+        if (white == null || black == null || white == black) return state.copy(game = game.copy(phase = after))
         val first = if (white > black) Side.WHITE else Side.BLACK
         val roll = if (first == Side.WHITE) listOf(white, black) else listOf(black, white)
-        return Game(
-            board = Board.START,
-            turn = first,
-            phase = Phase.Moving(roll, Board.START),
-            crawford = crawford,
-            stats = Stats().with(first) { it.rolled(roll).copy(turns = 1) },
-        )
+        return state.copy(game = startMoving(game.copy(turn = first), roll))
+    }
+
+    /** [game]'s player to move starts to move with [roll], which counts in their stats as a roll and a turn. */
+    private fun startMoving(game: Game, roll: List<Int>): Game {
+        val stats = game.stats.with(game.turn) { it.rolled(roll).copy(turns = it.turns + 1) }
+        return game.copy(phase = Phase.Moving(roll, game.board), stats = stats)
     }
 
     /**
@@ -129,6 +155,7 @@ object Matches {
         val game = state.game
         val mine = game.turn == side
         return when (val phase = game.phase) {
+            is Phase.Opening -> if (phase.canRoll(side)) setOf(Action.ROLL) else emptySet()
             Phase.ToRoll -> if (mine) setOfNotNull(Action.ROLL, Action.DOUBLE.takeIf { canDouble(state) }) else emptySet()
             Phase.DoubleOffered -> if (mine) emptySet() else setOf(Action.TAKE, Action.DROP)
             // Moves are made on the board. The turn ends by itself after the last die, or the app ends it when no move is
@@ -138,16 +165,13 @@ object Matches {
         }
     }
 
-    /** True when some player can take [action] now. */
-    fun isOpen(state: MatchState, action: Action): Boolean = Side.entries.any { action in actions(state, it) }
-
-    /** The state after [action]. The action must be open: see [isOpen]. */
-    fun perform(state: MatchState, action: Action, dice: DiceRoller): MatchState = when (action) {
-        Action.ROLL -> roll(state, dice)
+    /** The state after [side] takes [action]. The action must be open to them: see [actions]. */
+    fun perform(state: MatchState, action: Action, side: Side, dice: DiceRoller): MatchState = when (action) {
+        Action.ROLL -> roll(state, side, dice)
         Action.DOUBLE -> double(state)
         Action.TAKE -> take(state)
         Action.DROP -> drop(state)
-        Action.NEXT_GAME -> nextGame(state, dice)
+        Action.NEXT_GAME -> nextGame(state)
     }
 
     /**
@@ -170,12 +194,12 @@ object Matches {
             (game.cube.owner == null || game.cube.owner == game.turn)
     }
 
-    fun roll(state: MatchState, dice: DiceRoller): MatchState {
+    /** [side] rolls: one die in the opening roll (see [openingRoll]), else the two dice of their turn. */
+    fun roll(state: MatchState, side: Side, dice: DiceRoller): MatchState {
         val game = state.game
-        require(game.phase == Phase.ToRoll) { "Not the time to roll" }
-        val roll = listOf(dice.roll(), dice.roll())
-        val stats = game.stats.with(game.turn) { it.rolled(roll).copy(turns = it.turns + 1) }
-        return state.copy(game = game.copy(phase = Phase.Moving(roll, game.board), stats = stats))
+        if (game.phase is Phase.Opening) return openingRoll(state, side, dice)
+        require(game.phase == Phase.ToRoll && side == game.turn) { "Not the time for this player to roll" }
+        return state.copy(game = startMoving(game, listOf(dice.roll(), dice.roll())))
     }
 
     fun double(state: MatchState): MatchState {
@@ -280,11 +304,11 @@ object Matches {
     }
 
     /** The next game of the match. The game after a player first reaches one point from the match length is Crawford. */
-    fun nextGame(state: MatchState, dice: DiceRoller): MatchState {
+    fun nextGame(state: MatchState): MatchState {
         require(state.game.phase is Phase.Over && state.winner == null) { "The game or the match is not over" }
         val crawfordUsed = state.history.any { it.crawford }
         val crawford = state.length > 0 && !crawfordUsed && Side.entries.any { state.score(it) == state.length - 1 }
-        return state.copy(game = openingGame(crawford, dice))
+        return state.copy(game = openingGame(crawford))
     }
 
     /** A single win, a gammon (the loser bore off none), or a backgammon (also with one on the bar or in the winner's home). */
