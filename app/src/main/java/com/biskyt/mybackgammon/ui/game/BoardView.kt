@@ -241,7 +241,7 @@ fun BoardView(
 @Composable
 private fun rememberRollClock(rolledAt: Long?, dice: List<Int>?): State<Float> {
     val ms = dice?.let { rollMs(Rules.isDouble(it)) } ?: 0
-    val clock = remember(rolledAt) { Animatable(sinceRoll(rolledAt).coerceAtMost(AT_REST_MS.toLong()).toFloat()) }
+    val clock = remember(rolledAt) { Animatable(since(rolledAt).coerceAtMost(AT_REST_MS.toLong()).toFloat()) }
     LaunchedEffect(rolledAt) {
         val left = ms - clock.value
         if (left > 0) clock.animateTo(ms.toFloat(), tween(left.toInt(), easing = LinearEasing))

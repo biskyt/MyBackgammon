@@ -185,6 +185,56 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `a match won with a single game is celebrated`() {
+        settings.options = BoardOptions()
+        // A match to 1 point: Black has borne off one checker, so White's last bear-off is a single win.
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 14), whiteOff = 14, blackOff = 1)
+        MatchStore(dir).save(MatchState("Toby", "Sam", 1, Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        vm.tap(Target.Point(1))
+        vm.tap(Target.Off)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { AppRoot(vm) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Toby wins the match!").assertIsDisplayed()
+        compose.onNodeWithTag(CELEBRATION_TAG).assertExists()
+        compose.onRoot().captureRoboImage("screenshots/match.png")
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `a match won in this run keeps Back on the New match screen`() {
+        settings.options = BoardOptions()
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 14), whiteOff = 14, blackOff = 1)
+        MatchStore(dir).save(MatchState("Toby", "Sam", 1, Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        vm.tap(Target.Point(1))
+        vm.tap(Target.Off)
+        // Won in this run: New match by mistake can go back to it.
+        vm.showSetUp()
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Back to the game").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `opened on a won match, the New match screen has no Back`() {
+        settings.options = BoardOptions()
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 14), whiteOff = 14, blackOff = 1)
+        MatchStore(dir).save(MatchState("Toby", "Sam", 1, Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))))
+        GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined).run {
+            tap(Target.Point(1))
+            tap(Target.Off)
+            saveNow()
+        }
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("New match").assertIsDisplayed()
+        compose.onNodeWithText("Back to the game").assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = COVER_UPRIGHT)
     fun `folded and upright asks to turn the phone`() {
         compose.setContent { AppRoot(vm(BoardOptions())) }

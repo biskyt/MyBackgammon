@@ -52,6 +52,11 @@ data class UiState(
      * game, so that both players see both dice. Null at other times.
      */
     val opening: OpeningDice? = null,
+    /**
+     * When the game on the board ended, in this run of the app: its celebration plays then. Null for a game that has
+     * not ended, or one loaded from the file.
+     */
+    val endedAt: Long? = null,
     /** The players whose panel shows the checkers left in place of the pips left. */
     val menShown: Set<Side> = emptySet(),
 )
@@ -92,7 +97,14 @@ class GameViewModel(
 
     init {
         viewModelScope.launch(io) { changed.consumeEach { saveNow() } }
-        _state.value.match?.let(::passIfStuck)
+        _state.value.match?.let { loaded ->
+            // A finished game is not opened again: its next game starts, or after the match's last game, a new match.
+            when {
+                loaded.game.phase !is Phase.Over -> passIfStuck(loaded)
+                loaded.winner == null -> setMatch(Matches.nextGame(loaded))
+                else -> showSetUp()
+            }
+        }
     }
 
     /**
@@ -257,6 +269,11 @@ class GameViewModel(
     ) {
         _state.update {
             val rolledAt = if (isNewRoll(it.match, match)) SystemClock.uptimeMillis() else it.rolledAt
+            val endedAt = when {
+                match.game.phase !is Phase.Over -> null
+                it.match?.game?.phase is Phase.Over -> it.endedAt
+                else -> SystemClock.uptimeMillis()
+            }
             it.copy(
                 match = match,
                 picked = null,
@@ -264,6 +281,7 @@ class GameViewModel(
                 undo = undo,
                 lastPlay = play,
                 rolledAt = rolledAt,
+                endedAt = endedAt,
                 opening = opening,
             )
         }

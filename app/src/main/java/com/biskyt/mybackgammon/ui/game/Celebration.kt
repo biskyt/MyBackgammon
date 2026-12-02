@@ -7,11 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -29,19 +25,25 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /*
- * The celebration of a gammon or a backgammon, over the whole board, behind the win banner: confetti that falls toward
- * the winner, and for a backgammon also bursts of fireworks. A single win has none: its banner's sparks are enough.
+ * The celebration of a gammon, a backgammon or a match won, over the whole board, behind the win banner: confetti that
+ * falls toward the winner, and for a backgammon or a match also bursts of fireworks. A single win has none: its
+ * banner's sparks are enough. It plays only when the game ends.
  */
 
-/** How a win is celebrated: confetti for a gammon, more confetti and fireworks for a backgammon. */
+/** How a win is celebrated: confetti for a gammon, more and fireworks for a backgammon, the most for a match. */
 enum class Celebration(val confetti: Int, val fireworks: Int, val ms: Int) {
     GAMMON(confetti = 70, fireworks = 0, ms = 3_500),
     BACKGAMMON(confetti = 120, fireworks = 5, ms = 5_000),
+    MATCH(confetti = 160, fireworks = 8, ms = 6_000),
     ;
 
     companion object {
-        /** The celebration of [result], or null for a single win or a dropped double. */
-        fun of(result: GameResult): Celebration? = when {
+        /**
+         * The celebration of [result]: a match won ([matchWon]) has the most, whatever the game's result. Else null for
+         * a single win or a dropped double.
+         */
+        fun of(result: GameResult, matchWon: Boolean = false): Celebration? = when {
+            matchWon -> MATCH
             result.dropped -> null
             result.kind == WinKind.GAMMON -> GAMMON
             result.kind == WinKind.BACKGAMMON -> BACKGAMMON
@@ -121,22 +123,20 @@ internal const val FIREWORK_LIFE = 0.3f
 private const val FIREWORK_SPARKS = 24
 
 /**
- * The celebration of a win, over the board, for [seed]'s game, falling toward the winner ([upsideDown] when they sit at
- * the top). After a turn of the phone, or back from Stats, it does not play again. After the app starts again on the
- * finished game, it plays again, as the win banner does.
+ * The celebration of the game that ended at [endedAt] (`UiState.endedAt`), over the board, falling toward the winner
+ * ([upsideDown] when they sit at the top). It is timed from that end, as the dice are from their roll: after a turn of
+ * the phone, or back from Stats, it goes on from where it was, or shows nothing once it is over.
  */
 @Composable
-fun CelebrationLayer(celebration: Celebration, seed: Long, upsideDown: Boolean, modifier: Modifier = Modifier) {
+fun CelebrationLayer(celebration: Celebration, endedAt: Long, upsideDown: Boolean, modifier: Modifier = Modifier) {
     val theme = LocalBoardTheme.current
-    var shown by rememberSaveable { mutableStateOf(false) }
-    val clock = remember { Animatable(if (shown) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (shown) return@LaunchedEffect
-        shown = true
-        clock.animateTo(1f, tween(celebration.ms, easing = LinearEasing))
+    val clock = remember(endedAt) { Animatable((since(endedAt).toFloat() / celebration.ms).coerceAtMost(1f)) }
+    LaunchedEffect(endedAt) {
+        val left = (1f - clock.value) * celebration.ms
+        if (left > 0) clock.animateTo(1f, tween(left.toInt(), easing = LinearEasing))
     }
-    val pieces = remember(seed) { confetti(seed, celebration.confetti) }
-    val bursts = remember(seed) { fireworks(seed, celebration.fireworks) }
+    val pieces = remember(endedAt) { confetti(endedAt, celebration.confetti) }
+    val bursts = remember(endedAt) { fireworks(endedAt, celebration.fireworks) }
     // Gold and the look's two accent colours: each shows on the dark board and on the cream one.
     val tints = listOf(theme.pickedRing, theme.accent, theme.accentText)
     // Only over the board: the confetti above its top edge does not show over the player's panel.
