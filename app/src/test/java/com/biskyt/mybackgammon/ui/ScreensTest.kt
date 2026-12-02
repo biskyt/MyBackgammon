@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mybackgammon.core.Action
+import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Game
 import com.biskyt.mybackgammon.core.MatchState
@@ -137,6 +138,27 @@ class ScreensTest {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("You rolled 5 · waiting for Toby").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/opening.png")
+    }
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
+    fun `a double shows a banner to the other player until they answer`() {
+        settings.options = BoardOptions()
+        MatchStore(dir).save(MatchState("Toby", "Sam", 5, Game(Board.START, Side.BLACK, Phase.ToRoll)))
+        val vm = GameViewModel(MatchStore(dir), settings, FixedDice(), io = Dispatchers.Unconfined)
+        vm.act(Action.DOUBLE, Side.BLACK)
+        // The banner and the Take button pulse without end: the clock moves only when the test moves it.
+        compose.mainClock.autoAdvance = false
+        compose.setContent { AppRoot(vm) }
+        compose.mainClock.advanceTimeBy(100)
+        // In Toby's panel, and on the banner.
+        compose.onAllNodesWithText("Sam doubles to 2").assertCountEquals(2)
+        compose.onNodeWithText("Take or drop?").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onRoot().captureRoboImage("screenshots/double.png")
+        vm.act(Action.TAKE, Side.WHITE)
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithText("Take or drop?").assertDoesNotExist()
     }
 
     @Test

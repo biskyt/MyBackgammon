@@ -366,9 +366,12 @@ private class Pick(val side: Side, val target: Target)
 /** A roll clock long past the end of any roll's picture: the dice at rest. */
 private const val AT_REST_MS = 60_000f
 
-/** A beat from 0 to 1 and back, while a checker is picked up; 0 when none is. */
+/**
+ * A beat from 0 to 1 and back while [on], and 0 at other times: for a picked-up checker, a double's banner and the
+ * Take button.
+ */
 @Composable
-private fun rememberPulse(on: Boolean): State<Float> {
+internal fun rememberPulse(on: Boolean): State<Float> {
     if (!on) return remember { mutableFloatStateOf(0f) }
     val beat = rememberInfiniteTransition(label = "pulse")
     return beat.animateFloat(0f, 1f, infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse), label = "pulse")

@@ -92,6 +92,24 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                     // text on it still faces its player.
                     modifier = Modifier.fillMaxSize().upsideDown(top == Side.WHITE),
                 )
+                // A double offered: a banner for the player who must take or drop it, until they answer. It shows in
+                // their half of the board, so the cube stays in view, and their Take button pulses too.
+                if (match.game.phase == Phase.DoubleOffered) {
+                    val atTop = match.game.turn.other == top
+                    Box(
+                        Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        key(match.id, match.gameNumber, match.game.cube.value) {
+                            Banner(
+                                title = doubleOfferText(LocalContext.current, match),
+                                detail = stringResource(R.string.double_question),
+                                upsideDown = atTop,
+                                kind = BannerKind.DOUBLE,
+                            )
+                        }
+                    }
+                }
                 // The end of a game: a banner for the winner, shown again for each game.
                 (match.game.phase as? Phase.Over)?.let { over ->
                     key(match.id, match.gameNumber) {
@@ -177,9 +195,9 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         Phase.DoubleOffered -> if (myTurn) {
             context.getString(R.string.status_waiting_answer, match.name(other)) to emptyList()
         } else {
-            context.getString(R.string.status_double_offered, match.name(other), game.cube.value * 2) to listOf(
+            doubleOfferText(context, match) to listOf(
                 button(Action.DROP, R.string.button_drop),
-                button(Action.TAKE, R.string.button_take, primary = true),
+                button(Action.TAKE, R.string.button_take, primary = true).copy(pulses = true),
             )
         }
         // No buttons while a player moves: the moves are made on the board, and the turn ends by itself.
@@ -222,6 +240,10 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         onCount = { vm.changeCount(side) },
     )
 }
+
+/** "Sam doubles to 2": the double offered by the player whose turn it is. */
+private fun doubleOfferText(context: Context, match: MatchState): String =
+    context.getString(R.string.status_double_offered, match.name(match.game.turn), match.game.cube.value * 2)
 
 /** The mover's status after a roll: "Your turn · rolled 5 and 3", or "rolled double 6". */
 internal fun rolledText(context: Context, dice: List<Int>): String = context.getString(R.string.status_rolled, rollText(context, dice))

@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,8 +45,17 @@ import com.biskyt.mybackgammon.ui.theme.BoardTheme
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 
-/** A button in a player's panel. The [primary] one has the accent colour. */
-data class PanelButton(val label: String, val primary: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+/**
+ * A button in a player's panel. The [primary] one has the accent colour. A button that [pulses] waits for the player to
+ * answer, as Take does when the other player doubles.
+ */
+data class PanelButton(
+    val label: String,
+    val primary: Boolean = false,
+    val enabled: Boolean = true,
+    val pulses: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 /** What one player's panel shows. [scoreLabel] also says when the game is the Crawford game. */
 data class PanelInfo(
@@ -236,6 +246,9 @@ private fun RowScope.Small(text: String, colour: Color, sizes: PanelSizes) {
     )
 }
 
+/** How much a button that waits for an answer grows at the top of its pulse. */
+private const val BUTTON_PULSE = 0.08f
+
 /** A lead in pips or checkers as the panel shows it: "+32", "−6" (with a minus sign) or "0". */
 internal fun leadText(lead: Int): String = when {
     lead > 0 -> "+$lead"
@@ -279,8 +292,14 @@ private fun MenuButton(size: Dp, theme: BoardTheme, onClick: () -> Unit) {
 private fun PanelActionButton(button: PanelButton, sizes: PanelSizes, theme: BoardTheme) {
     val shape = RoundedCornerShape(12.dp)
     val fill = if (button.primary) theme.accentButton else theme.button
+    val pulse = rememberPulse(button.pulses)
     Box(
         Modifier
+            .graphicsLayer {
+                val scale = 1f + BUTTON_PULSE * pulse.value
+                scaleX = scale
+                scaleY = scale
+            }
             .heightIn(min = sizes.button)
             .alpha(if (button.enabled) 1f else 0.4f)
             .shadow(if (button.primary) 4.dp else 1.dp, shape)
