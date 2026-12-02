@@ -113,8 +113,13 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 // The end of a game: a banner for the winner, shown again for each game.
                 (match.game.phase as? Phase.Over)?.let { over ->
                     key(match.id, match.gameNumber) {
+                        // A gammon or a backgammon: confetti (and fireworks) over the board, falling toward the winner.
+                        val winnerAtTop = over.result.winner == top
+                        Celebration.of(over.result)?.let { celebration ->
+                            CelebrationLayer(celebration, seed = match.id + match.gameNumber, winnerAtTop, Modifier.fillMaxSize())
+                        }
                         val (title, detail) = winText(match, over)
-                        Banner(title, detail, upsideDown = over.result.winner == top, kind = BannerKind.WIN)
+                        Banner(title, detail, upsideDown = winnerAtTop, kind = BannerKind.WIN)
                     }
                 }
                 // No move for the roll: once the dice stop, a banner says so to the mover, before the turn passes. It shows
