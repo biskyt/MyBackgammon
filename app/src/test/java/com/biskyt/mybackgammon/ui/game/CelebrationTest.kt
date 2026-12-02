@@ -19,6 +19,18 @@ class CelebrationTest {
     }
 
     @Test
+    fun `a match won has the biggest celebration, whatever its last game was`() {
+        for (kind in WinKind.entries) {
+            for (dropped in listOf(false, true)) {
+                val result = GameResult(Side.BLACK, kind, cube = 1, dropped)
+                assertEquals(Celebration.MATCH, Celebration.of(result, matchWon = true))
+            }
+        }
+        assertTrue(Celebration.MATCH.confetti >= Celebration.BACKGAMMON.confetti)
+        assertTrue(Celebration.MATCH.fireworks > Celebration.BACKGAMMON.fireworks)
+    }
+
+    @Test
     fun `the confetti starts above the board and has left it by the end`() {
         for (seed in 1L..20L) {
             for (piece in confetti(seed, Celebration.BACKGAMMON.confetti)) {

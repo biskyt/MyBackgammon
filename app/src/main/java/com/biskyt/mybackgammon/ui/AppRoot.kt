@@ -60,7 +60,9 @@ fun AppRoot(vm: GameViewModel) {
                     options = state.options,
                     onOptions = vm::setOptions,
                     onStart = vm::newMatch,
-                    onBack = if (match != null) vm::cancelSetUp else null,
+                    // A match won before the app opened is not opened again: the only way on is a new match. A match won in this run
+                    // (`endedAt`) can still be seen again, after a tap on New match by mistake.
+                    onBack = if (match != null && (match.winner == null || state.endedAt != null)) vm::cancelSetUp else null,
                 )
                 else -> saved.SaveableStateProvider(GAME) { GameScreen(vm, match, state) }
             }

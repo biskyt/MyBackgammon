@@ -113,10 +113,13 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                 // The end of a game: a banner for the winner, shown again for each game.
                 (match.game.phase as? Phase.Over)?.let { over ->
                     key(match.id, match.gameNumber) {
-                        // A gammon or a backgammon: confetti (and fireworks) over the board, falling toward the winner.
+                        // A gammon, a backgammon or a match won: confetti (and fireworks) over the board, falling toward the winner.
                         val winnerAtTop = over.result.winner == top
-                        Celebration.of(over.result)?.let { celebration ->
-                            CelebrationLayer(celebration, seed = match.id + match.gameNumber, winnerAtTop, Modifier.fillMaxSize())
+                        // Only for a game that ended in this run of the app (see UiState.endedAt).
+                        state.endedAt?.let { at ->
+                            Celebration.of(over.result, matchWon = match.winner != null)?.let {
+                                CelebrationLayer(it, at, winnerAtTop, Modifier.fillMaxSize())
+                            }
                         }
                         val (title, detail) = winText(match, over)
                         Banner(title, detail, upsideDown = winnerAtTop, kind = BannerKind.WIN)

@@ -17,7 +17,8 @@
 - Checkers fly to where they land, through each point on the way.
 - A hit stomps on the blot, which flies to the bar.
 - A banner shows who won each game.
-- Confetti celebrates a gammon, and confetti with fireworks celebrates a backgammon.
+- Confetti celebrates a gammon, and confetti with fireworks celebrates a backgammon or a match win.
+- The app opens on the next game, or on a new match after the last game.
 - A checker that cannot move shakes when you tap it.
 - The dice look like real dice, and each one rolls its own way over its edges.
 - A double rolls two dice, which then split into four.

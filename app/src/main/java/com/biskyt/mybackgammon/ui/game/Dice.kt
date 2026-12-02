@@ -113,11 +113,11 @@ internal const val SPLIT_MS = 550
 /** How long the picture of a roll lasts: a double splits after its roll. */
 internal fun rollMs(double: Boolean): Int = if (double) ROLL_MS + SPLIT_MS else ROLL_MS
 
-/** How long ago, in milliseconds, the roll made at [rolledAt] was made: long ago for none (a loaded match). */
-internal fun sinceRoll(rolledAt: Long?): Long = rolledAt?.let { SystemClock.uptimeMillis() - it } ?: Long.MAX_VALUE
+/** How long ago, in milliseconds, [at] was (a roll, or the end of a game): long ago for none (a loaded match). */
+internal fun since(at: Long?): Long = at?.let { SystemClock.uptimeMillis() - it } ?: Long.MAX_VALUE
 
 /** How long until the dice of a roll of [dice], made at [rolledAt], stop: 0 when they have stopped. */
-internal fun untilDiceStop(rolledAt: Long?, dice: List<Int>): Long = (rollMs(Rules.isDouble(dice)) - sinceRoll(rolledAt)).coerceAtLeast(0L)
+internal fun untilDiceStop(rolledAt: Long?, dice: List<Int>): Long = (rollMs(Rules.isDouble(dice)) - since(rolledAt)).coerceAtLeast(0L)
 
 /**
  * How one die rolls. It moves toward [heading] (in radians from straight up the screen, clockwise), over [roll] quarter

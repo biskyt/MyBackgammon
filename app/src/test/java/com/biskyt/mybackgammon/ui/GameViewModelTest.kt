@@ -20,6 +20,7 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -146,6 +147,48 @@ class GameViewModelTest {
         assertEquals(emptyList<Any>(), vm.state.value.stats.matches)
         vm.saveNow()
         assertEquals(emptyList<Any>(), vm().state.value.stats.matches)
+    }
+
+    @Test
+    fun `a game that ends here notes when, and the app never opens on a finished game`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        assertNull(vm.state.value.endedAt)
+        vm.act(Action.DOUBLE)
+        vm.act(Action.DROP)
+        // The game ended in this run: its celebration plays.
+        assertTrue(vm.state.value.match!!.game.phase is Phase.Over)
+        assertNotNull(vm.state.value.endedAt)
+        vm.saveNow()
+        // Opened again, the next game starts with its opening roll, and nothing is celebrated again.
+        val again = vm()
+        assertTrue(again.state.value.match!!.game.phase is Phase.Opening)
+        assertEquals(2, again.state.value.match!!.gameNumber)
+        assertNull(again.state.value.endedAt)
+        assertFalse(again.state.value.settingUp)
+    }
+
+    @Test
+    fun `opened after the last game of a match, the app shows the New match screen`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 1)
+        vm.rollOpening()
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        vm.act(Action.DOUBLE)
+        vm.act(Action.DROP)
+        assertNotNull(vm.state.value.match!!.winner)
+        vm.saveNow()
+        val again = vm()
+        assertTrue(again.state.value.settingUp)
+        assertNull(again.state.value.endedAt)
     }
 
     @Test
