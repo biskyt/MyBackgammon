@@ -2,6 +2,8 @@ package com.biskyt.mybackgammon.ui.theme
 
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
@@ -133,3 +135,8 @@ object Fonts {
 @Composable
 fun accentButtonColors(): ButtonColors =
     ButtonDefaults.buttonColors(containerColor = LocalBoardTheme.current.accent, contentColor = Color.White)
+
+/** A switch in the look's accent: an accent track with a white thumb when on. */
+@Composable
+fun accentSwitchColors(): SwitchColors =
+    SwitchDefaults.colors(checkedTrackColor = LocalBoardTheme.current.accent, checkedThumbColor = Color.White)

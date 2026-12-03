@@ -82,7 +82,10 @@ data class Game(
 @Serializable
 data class GameRecord(val result: GameResult, val stats: Stats, val crawford: Boolean = false)
 
-/** A match between two named players, to [length] points. A length of 0 is unlimited (money play: no Crawford game). */
+/**
+ * A match between two named players, to [length] points. A length of 0 is unlimited (money play: no Crawford game).
+ * With [automaticDoubles] (unlimited play only), a tie in the opening roll doubles the cube, once in each game.
+ */
 @Serializable
 data class MatchState(
     val white: String,
@@ -92,6 +95,7 @@ data class MatchState(
     val history: List<GameRecord> = emptyList(),
     /** The match's id: when it started, in milliseconds. The stats keep each match under its id. */
     val id: Long = 0,
+    val automaticDoubles: Boolean = false,
 ) {
     fun name(side: Side): String = if (side == Side.WHITE) white else black
 
@@ -114,9 +118,25 @@ enum class Action { ROLL, DOUBLE, TAKE, DROP, NEXT_GAME }
 object Matches {
     private const val MAX_CUBE = 64
 
-    /** A new match. The first game starts with the opening roll: see [Phase.Opening]. */
-    fun start(white: String, black: String, length: Int, id: Long = System.currentTimeMillis()): MatchState =
-        MatchState(white, black, length, openingGame(crawford = false), id = id)
+    /**
+     * A new match. The first game starts with the opening roll: see [Phase.Opening]. A match to a number of points has
+     * no automatic doubles: they are a rule for unlimited play.
+     */
+    fun start(
+        white: String,
+        black: String,
+        length: Int,
+        id: Long = System.currentTimeMillis(),
+        automaticDoubles: Boolean = false,
+    ): MatchState = MatchState(
+        white,
+        black,
+        length,
+        openingGame(crawford = false),
+        id = id,
+        automaticDoubles =
+        automaticDoubles && length == 0
+    )
 
     /**
      * A new game, before the opening roll. No one has the turn yet: the opening roll gives it, and until then [Game.turn]
@@ -126,7 +146,8 @@ object Matches {
 
     /**
      * [side] rolls one die for the opening roll. Once both dice are rolled and differ, the player with the higher die
-     * moves, with both dice as their roll. After a tie, the first new roll clears the other player's die.
+     * moves, with both dice as their roll. After a tie, the first new roll clears the other player's die. With
+     * automatic doubles, the first tie of the game doubles the cube, which stays in the middle.
      */
     fun openingRoll(state: MatchState, side: Side, dice: DiceRoller): MatchState {
         val game = state.game
@@ -135,7 +156,9 @@ object Matches {
         val after = (if (opening.tie) Phase.Opening() else opening).with(side, dice.roll())
         val white = after.white
         val black = after.black
-        if (white == null || black == null || white == black) return state.copy(game = game.copy(phase = after))
+        // Only the first tie doubles: the cube is still at its start then.
+        val cube = if (after.tie && state.automaticDoubles && game.cube == Cube()) Cube(2) else game.cube
+        if (white == null || black == null || white == black) return state.copy(game = game.copy(phase = after, cube = cube))
         val first = if (white > black) Side.WHITE else Side.BLACK
         val roll = if (first == Side.WHITE) listOf(white, black) else listOf(black, white)
         return state.copy(game = startMoving(game.copy(turn = first), roll))

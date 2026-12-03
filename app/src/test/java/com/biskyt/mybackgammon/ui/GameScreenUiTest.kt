@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mybackgammon.core.Board
+import com.biskyt.mybackgammon.core.Cube
 import com.biskyt.mybackgammon.core.FixedDice
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
@@ -106,6 +107,24 @@ class GameScreenUiTest {
         compose.waitForIdle()
         // White's 3 beats Black's 1: White moves first, with both dice.
         compose.onNode(hasText("Your turn · rolled 3 and 1") and white).assertIsDisplayed()
+    }
+
+    @Test
+    fun `in unlimited play, automatic doubles double the cube on a tie in the opening roll`() {
+        val ties = viewModel(4, 4)
+        compose.setContent { AppRoot(ties) }
+        // A match to a number of points does not offer them.
+        compose.onNodeWithText("Automatic doubles").assertDoesNotExist()
+        compose.onNodeWithText("Unlimited").performClick()
+        compose.onNodeWithText("Automatic doubles").performClick()
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        assertTrue(ties.state.value.match!!.automaticDoubles)
+        for (side in Side.entries) compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(side)))).performClick()
+        compose.waitForIdle()
+        assertEquals(Cube(2), ties.state.value.match!!.game.cube)
+        val tie = "A tie at 4 · the cube is at 2 · roll again"
+        for (side in Side.entries) compose.onNode(hasText(tie) and hasAnyAncestor(hasTestTag(panelTag(side)))).assertIsDisplayed()
     }
 
     @Test

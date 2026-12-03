@@ -186,6 +186,8 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         is Phase.Opening -> {
             val mine = phase.of(side)
             val text = when {
+                // An automatic double puts the cube at 2.
+                phase.tie && game.cube.value > 1 -> context.getString(R.string.status_opening_tie_cube, mine, game.cube.value)
                 phase.tie -> context.getString(R.string.status_opening_tie, mine)
                 mine == null -> context.getString(R.string.status_opening)
                 else -> context.getString(R.string.status_opening_rolled, mine, match.name(other))

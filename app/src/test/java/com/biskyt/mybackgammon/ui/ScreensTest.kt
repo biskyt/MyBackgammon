@@ -250,6 +250,10 @@ class ScreensTest {
         compose.setContent { AppRoot(vm) }
         compose.onNodeWithText("Match length").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/new-match.png")
+        compose.onNodeWithText("Unlimited").performClick()
+        compose.onNodeWithText("Automatic doubles").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("screenshots/new-match-unlimited.png")
     }
 
     @Test

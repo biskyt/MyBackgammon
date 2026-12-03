@@ -44,6 +44,10 @@ See also:
 - **Two players, one device** (pass and play). No computer player and no online play.
 - **Fully random dice:** `SecureDice` (core/Dice.kt) uses `SecureRandom.nextInt(6) + 1`. Nothing about the game changes a roll. `DiceTest` checks the faces with a chi-squared test.
 - **Full match rules:** a match to 1, 3, 5, 7, 9 or 11 points, or unlimited play. The doubling cube, gammons, backgammons and the Crawford rule.
+- **Automatic doubles** (the owner, 2026-12-03): an option for unlimited play only, off by default ("Automatic doubles"
+  on the New match screen, `MatchState.automaticDoubles`, remembered by `Settings`). The first tie in a game's opening
+  roll doubles the cube to 2, which stays in the middle (`Matches.openingRoll`: one automatic double in each game). The
+  other money-play rules (Jacoby, beavers) are not wanted.
 - **Face to face:** the top player's panel is turned 180°. The phone lies flat between the players. Black sits at the
   top by default; "At the bottom: White or Black" (New match and the menu, `BoardOptions.top`) changes it. The
   board is drawn with White at the bottom and turned round on the screen when White is at the top, so every text on it
