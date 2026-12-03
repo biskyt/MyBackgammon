@@ -284,6 +284,53 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `the next game starts with an opening roll that shows each die, as the first game does`() {
+        val vm = vm(3, 1, 4)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
+        vm.tap(Target.Point(8))
+        vm.tap(Target.Point(5))
+        vm.tap(Target.Point(6))
+        vm.tap(Target.Point(5))
+        vm.act(Action.DOUBLE)
+        vm.act(Action.DROP)
+        vm.act(Action.NEXT_GAME)
+        assertTrue(vm.state.value.match!!.game.phase is Phase.Opening)
+        vm.act(Action.ROLL, Side.WHITE)
+        assertEquals(setOf(Side.WHITE), vm.state.value.opening!!.rolledAt.keys)
+        assertEquals(vm.state.value.match!!.game.phase, vm.state.value.opening!!.dice)
+    }
+
+    @Test
+    fun `opened in the opening roll, the next roll shows its die`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.act(Action.ROLL, Side.BLACK)
+        vm.saveNow()
+        val again = vm(1)
+        assertEquals(Phase.Opening(black = 3), again.state.value.opening!!.dice)
+        again.act(Action.ROLL, Side.WHITE)
+        assertEquals(setOf(Side.WHITE), again.state.value.opening!!.rolledAt.keys)
+        assertEquals(Phase.Opening(white = 1, black = 3), again.state.value.opening!!.dice)
+    }
+
+    @Test
+    fun `the opening dice come back with the app opened, or an undo, before the first move`() {
+        val vm = vm(3, 1)
+        vm.newMatch("Ann", "Bob", 5)
+        vm.rollOpening()
+        val dice = vm.state.value.opening!!.dice
+        vm.saveNow()
+        val again = vm()
+        assertEquals(dice, again.state.value.opening!!.dice)
+        again.tap(Target.Point(8))
+        again.tap(Target.Point(5))
+        assertNull(again.state.value.opening)
+        again.undo()
+        assertEquals(dice, again.state.value.opening!!.dice)
+    }
+
+    @Test
     fun `a new roll notes its time, and moves and Undo keep it`() {
         val vm = vm(3, 1, 6, 5)
         vm.newMatch("Ann", "Bob", 5)

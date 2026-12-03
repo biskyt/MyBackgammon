@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.biskyt.mybackgammon.core.Action
+import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.DiceRoller
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
@@ -80,9 +81,9 @@ class GameViewModel(
     private val dice: DiceRoller,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(
-        UiState(store.load(), options = settings.options, stats = store.loadStats()),
-    )
+    private val _state = store.load().let { loaded ->
+        MutableStateFlow(UiState(loaded, options = settings.options, stats = store.loadStats(), opening = loaded?.let(::openingOf)))
+    }
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     // A note that the match changed. Each save writes the newest match, so notes that wait are merged into one.
@@ -160,8 +161,17 @@ class GameViewModel(
         if (action !in Matches.actions(match, side)) return
         // Every action in a panel starts a new part of the game: no undo goes back past it (a roll stays rolled).
         val next = Matches.perform(match, action, side, dice)
-        val opening = _state.value.opening?.takeIf { match.game.phase is Phase.Opening && action == Action.ROLL }
-        setMatch(next, opening = opening?.let { OpeningDice(openingDiceOf(next), it.rolledAt + (side to SystemClock.uptimeMillis())) })
+        setMatch(next, rolledBy = side.takeIf { match.game.phase is Phase.Opening && action == Action.ROLL })
+    }
+
+    /**
+     * The opening dice of [match], at rest: in its opening roll, and in the first turn until its first move (also when
+     * the app opens there, or Undo goes back there). Else none.
+     */
+    private fun openingOf(match: MatchState): OpeningDice? = when (val phase = match.game.phase) {
+        is Phase.Opening -> OpeningDice(phase)
+        is Phase.Moving -> OpeningDice(openingDiceOf(match)).takeIf { phase.made.isEmpty() && phase.start == Board.START }
+        else -> null
     }
 
     /** The opening roll's dice of [match]: the opening, or each player's die once the first turn starts with them. */
@@ -259,14 +269,10 @@ class GameViewModel(
 
     /**
      * Puts [match] in play, with [undo] as the plays to take back (none, unless a play or an undo gives them). The
-     * stats take in its finished games. A roll with no legal move passes by itself.
+     * stats take in its finished games. A roll with no legal move passes by itself. [rolledBy] is the player who made
+     * an opening roll: their die joins the opening dice, timed from now.
      */
-    private fun setMatch(
-        match: MatchState,
-        undo: List<MatchState> = emptyList(),
-        play: Play? = null,
-        opening: OpeningDice? = (match.game.phase as? Phase.Opening)?.let { OpeningDice(it) },
-    ) {
+    private fun setMatch(match: MatchState, undo: List<MatchState> = emptyList(), play: Play? = null, rolledBy: Side? = null,) {
         _state.update {
             val rolledAt = if (isNewRoll(it.match, match)) SystemClock.uptimeMillis() else it.rolledAt
             val endedAt = when {
@@ -282,7 +288,9 @@ class GameViewModel(
                 lastPlay = play,
                 rolledAt = rolledAt,
                 endedAt = endedAt,
-                opening = opening,
+                opening = rolledBy?.let { side ->
+                    OpeningDice(openingDiceOf(match), it.opening?.rolledAt.orEmpty() + (side to SystemClock.uptimeMillis()))
+                } ?: openingOf(match),
             )
         }
         changed.trySend(Unit)
