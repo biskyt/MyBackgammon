@@ -123,10 +123,12 @@ class GameViewModel(
     val lastWhite: String? get() = settings.lastWhite
     val lastBlack: String? get() = settings.lastBlack
     val lastLength: Int get() = settings.lastLength
+    val lastAutomaticDoubles: Boolean get() = settings.lastAutomaticDoubles
 
-    fun newMatch(white: String, black: String, length: Int) {
-        settings.rememberMatch(white, black, length)
-        setMatch(Matches.start(white, black, length))
+    /** A new match. The players' choices are remembered for the next one. */
+    fun newMatch(white: String, black: String, length: Int, automaticDoubles: Boolean = false) {
+        settings.rememberMatch(white, black, length, automaticDoubles)
+        setMatch(Matches.start(white, black, length, automaticDoubles = automaticDoubles))
         _state.update { it.copy(settingUp = false) }
     }
 

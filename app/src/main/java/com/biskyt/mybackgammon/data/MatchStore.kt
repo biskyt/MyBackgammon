@@ -103,12 +103,14 @@ class Settings(context: Context) {
     val lastWhite: String? get() = prefs.getString(WHITE, null)
     val lastBlack: String? get() = prefs.getString(BLACK, null)
     val lastLength: Int get() = prefs.getInt(LENGTH, DEFAULT_LENGTH)
+    val lastAutomaticDoubles: Boolean get() = prefs.getBoolean(AUTOMATIC_DOUBLES, false)
 
-    fun rememberMatch(white: String, black: String, length: Int) {
+    fun rememberMatch(white: String, black: String, length: Int, automaticDoubles: Boolean) {
         prefs.edit {
             putString(WHITE, white)
             putString(BLACK, black)
             putInt(LENGTH, length)
+            putBoolean(AUTOMATIC_DOUBLES, automaticDoubles)
         }
     }
 
@@ -119,6 +121,7 @@ class Settings(context: Context) {
         const val WHITE = "white"
         const val BLACK = "black"
         const val LENGTH = "length"
+        const val AUTOMATIC_DOUBLES = "automatic_doubles"
         const val DEFAULT_LENGTH = 5
     }
 }

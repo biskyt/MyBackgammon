@@ -240,6 +240,22 @@ class MatchTest {
     }
 
     @Test
+    fun `with automatic doubles, the first tie of a game doubles the cube`() {
+        val start = Matches.start("Ann", "Bob", 0, automaticDoubles = true)
+        // Two ties, then Black's 3 beats White's 1: only the first tie doubles.
+        val opened = start.opened(FixedDice(4, 4, 2, 2, 1, 3))
+        assertEquals(Cube(2), opened.game.cube)
+        assertEquals(Side.BLACK, opened.game.turn)
+        // The next game starts with the cube at 1 again.
+        assertEquals(Cube(), Matches.nextGame(Matches.drop(opened.copy(game = opened.game.copy(phase = Phase.DoubleOffered)))).game.cube)
+        // Off, or in a match to a number of points, a tie does not double.
+        assertEquals(Cube(), Matches.start("Ann", "Bob", 0).opened(FixedDice(4, 4, 1, 3)).game.cube)
+        val match = Matches.start("Ann", "Bob", 5, automaticDoubles = true)
+        assertFalse(match.automaticDoubles)
+        assertEquals(Cube(), match.opened(FixedDice(4, 4, 1, 3)).game.cube)
+    }
+
+    @Test
     fun `a match saves to JSON and back`() {
         var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         match = Matches.move(match, mv(8, 5, 3))

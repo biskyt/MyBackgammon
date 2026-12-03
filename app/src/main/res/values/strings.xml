@@ -16,6 +16,7 @@
     <string name="status_opening">Roll to see who starts</string>
     <string name="status_opening_rolled">You rolled %1$d · waiting for %2$s</string>
     <string name="status_opening_tie">A tie at %1$d · roll again</string>
+    <string name="status_opening_tie_cube">A tie at %1$d · the cube is at %2$d · roll again</string>
     <string name="status_rolled">Your turn · rolled %1$s</string>
     <string name="no_move_title">No moves available</string>
     <string name="no_more_moves_title">No more moves available</string>
@@ -79,6 +80,8 @@
     <string name="default_black">Black</string>
     <string name="match_length">Match length</string>
     <string name="length_unlimited">Unlimited</string>
+    <string name="automatic_doubles">Automatic doubles</string>
+    <string name="automatic_doubles_detail">A tie in the opening roll doubles the cube, once in each game.</string>
     <string name="look_classic">Classic</string>
     <string name="look_navy">Navy and turquoise</string>
     <string name="start">Start</string>
