@@ -9,19 +9,24 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.core.Side
 
-/** The looks the player can choose. Both have black and white checkers on a dark screen. */
+/** The looks the player can choose. Each has light and dark checkers on a dark screen. */
 enum class Look {
     /** Red and white points on a dark grey board. */
     CLASSIC,
 
     /** Navy and turquoise points on a cream board in a navy frame. */
     NAVY,
+
+    /** A real wood board: a cherry frame, a light oak field and stained points, with boxwood and ebony checkers. */
+    WOOD,
 }
 
 /** A gradient from [start] (the wide end of a point, or the light side of a surface) to [end]. */
@@ -51,6 +56,25 @@ data class BoardTheme(
     val shadow: Color,
     /** The ring and glow round a checker the player has picked up: gold, clear on every board and checker. */
     val pickedRing: Color,
+    // A dark rim on the white checkers and a light one on the black, so each stands out on any point.
+    val white: CheckerColours = CheckerColours(
+        Color(0xFFFFFFFF),
+        Color(0xFFEFEAE1),
+        Color(0xFFB9B1A3),
+        Color(0x99000000),
+        Color(0xFFA39A89),
+        Color(0x1E78684F),
+    ),
+    val black: CheckerColours = CheckerColours(
+        Color(0xFF5A5A5A),
+        Color(0xFF262626),
+        Color(0xFF0B0B0B),
+        Color(0x66FFFFFF),
+        Color(0xFF1B1B1D),
+        Color(0x0DFFFFFF),
+    ),
+    /** The wood pictures of the Wood look (see [WoodSkin]), or null for a look drawn in plain colours. */
+    val skin: WoodSkin? = null,
 ) {
     // The parts that every look shares: the dark screen and panels, and the checkers.
     val screenCentre = Color(0xFF22262B)
@@ -64,10 +88,6 @@ data class BoardTheme(
     val ahead = Color(0xFF8BD18F)
     val behind = Color(0xFFF08A7E)
     val button = Shade(Color(0xFF3A4048), Color(0xFF2C3138))
-
-    // A dark rim on the white checkers and a light one on the black, so each stands out on any point.
-    val white = CheckerColours(Color(0xFFFFFFFF), Color(0xFFEFEAE1), Color(0xFFB9B1A3), Color(0x99000000))
-    val black = CheckerColours(Color(0xFF5A5A5A), Color(0xFF262626), Color(0xFF0B0B0B), Color(0x66FFFFFF))
 
     /** The screen behind the board and the other pages: lighter in the middle. */
     val screen: Brush = Brush.radialGradient(listOf(screenCentre, screenEdge))
@@ -112,12 +132,62 @@ data class BoardTheme(
             pickedRing = Color(0xFFF5C542),
         )
 
-        fun of(look: Look): BoardTheme = if (look == Look.CLASSIC) classic else navy
+        /** The wood board's colours. Its frame, field and checker faces are pictures: see [WoodSkin]. */
+        val wood = BoardTheme(
+            frame = Shade(Color(0xFF9A5A44), Color(0xFF6E3B2B)),
+            field = Shade(Color(0xFFE6CFA9), Color(0xFFD3B88C)),
+            bar = Shade(Color(0xFF9A5A44), Color(0xFF6E3B2B)),
+            // A red stain multiplied into the field's oak, and a pale one screened over it: both keep its grain.
+            pointA = Shade(Color(0xFFAB5970), Color(0xFF9C4C63)),
+            pointB = Shade(Color(0xFF6B6760), Color(0xFF5E5A53)),
+            pointLabel = Color(0xFF6B4A30),
+            accent = Color(0xFFB5562F),
+            accentText = Color(0xFFE89A6E),
+            accentButton = Shade(Color(0xFFC0623A), Color(0xFF96462A)),
+            accentButtonEdge = Color(0xFF5E2A17),
+            die = Shade(Color(0xFFFFFFFF), Color(0xFFE4DED3)),
+            diePip = Color(0xFF2A1A10),
+            cubeText = Color(0xFF2A2016),
+            shadow = Color(0x99000000),
+            pickedRing = Color(0xFFF5C542),
+            white = CheckerColours(
+                Color(0xFFF6E6C0),
+                Color(0xFFE2C793),
+                Color(0xFFB99263),
+                Color(0x66704B1E),
+                Color(0xFF8A6836),
+                Color(0x215A3C14),
+            ),
+            black = CheckerColours(
+                Color(0xFF4E3E34),
+                Color(0xFF2B211B),
+                Color(0xFF140E0A),
+                Color(0x55FFEBD2),
+                Color(0xFF1C140F),
+                Color(0x0FFFE6C8),
+            ),
+        )
+
+        /** The colours of [look]. The Wood look also needs its [WoodSkin]: [rememberBoardTheme] adds it. */
+        fun of(look: Look): BoardTheme = when (look) {
+            Look.CLASSIC -> classic
+            Look.NAVY -> navy
+            Look.WOOD -> wood
+        }
     }
 }
 
-/** A checker's shading: [light] where the light falls, [middle], [dark] at the far edge, and its thin [rim]. */
-data class CheckerColours(val light: Color, val middle: Color, val dark: Color, val rim: Color)
+/**
+ * A checker's colours: [light] where the light falls, [middle], [dark] at the far edge, its thin [rim], its side
+ * ([edge], seen under the face) and the lathe rings turned into its face ([ring]).
+ */
+data class CheckerColours(val light: Color, val middle: Color, val dark: Color, val rim: Color, val edge: Color, val ring: Color) {
+    /** The lower part of the side, in shadow. */
+    val edgeShadow: Color = lerp(edge, Color.Black, 0.35f)
+
+    /** The light's shine on the face: brighter on a light checker. */
+    val shine: Color = Color.White.copy(alpha = if (light.luminance() > 0.5f) 0.5f else 0.22f)
+}
 
 val LocalBoardTheme = staticCompositionLocalOf { BoardTheme.classic }
 

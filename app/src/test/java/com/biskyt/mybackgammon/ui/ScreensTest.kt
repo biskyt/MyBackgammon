@@ -59,6 +59,10 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = FOLD_OPEN)
+    fun `open, wood`() = shoot("fold-open-wood", BoardOptions(look = Look.WOOD))
+
+    @Test
+    @Config(qualifiers = FOLD_OPEN)
     fun `open, White plays clockwise`() = shoot("fold-open-clockwise", BoardOptions(whiteClockwise = true))
 
     @Test

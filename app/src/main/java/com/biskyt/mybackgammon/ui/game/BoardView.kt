@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -82,9 +85,9 @@ import com.biskyt.mybackgammon.ui.OpeningDice
 import com.biskyt.mybackgammon.ui.Play
 import com.biskyt.mybackgammon.ui.Refusal
 import com.biskyt.mybackgammon.ui.theme.BoardTheme
-import com.biskyt.mybackgammon.ui.theme.CheckerColours
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import com.biskyt.mybackgammon.ui.theme.WoodSkin
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -184,7 +187,7 @@ fun BoardView(
                 onDrawBehind { drawBoard(painted, theme, turn) }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(OwnLayer) {
             val l = BoardLayout(size.width, size.height, clockwise)
             drawCheckers(l, theme, game, picked, Effects(flying.landing.flights, refused?.target, refusedShake.value))
             if (showCube) drawCube(l, theme, game, bottom, measurer)
@@ -195,7 +198,7 @@ fun BoardView(
             // Each roll's dice move their own way: the seed is new for each roll, in each match.
             val seed = rolledAt ?: 0L
             val motions = remember(seed) { dieMotions(seed) }
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(OwnLayer) {
                 drawDice(BoardLayout(size.width, size.height, clockwise), theme, turn, moving, Rolling(rollClock.value, motions))
             }
         }
@@ -207,20 +210,20 @@ fun BoardView(
                 val motions = remember(at) { dieMotions(at ?: 0L) }
                 clock to motions
             }
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(OwnLayer) {
                 val rolling = rolls.mapValues { (_, it) -> Rolling(it.first.value, it.second) }
                 drawOpeningDice(BoardLayout(size.width, size.height, clockwise), theme, shown.dice, rolling)
             }
         }
         // The flying checkers in a layer of their own: the animation draws only this layer again.
         if (flying.landing.flights.isNotEmpty()) {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(OwnLayer) {
                 drawFlights(BoardLayout(size.width, size.height, clockwise), theme, flying, picked?.let { Pick(turn, it) })
             }
         }
         // The picked checker in a layer of its own: its pulse and a drag draw only this layer again.
         if (picked != null) {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(OwnLayer) {
                 val l = BoardLayout(size.width, size.height, clockwise)
                 val at = dragAt ?: liftedFrom(l, game, picked)
                 if (at != null) drawLifted(l, theme, turn, at, pulse.value)
@@ -332,7 +335,7 @@ private fun DrawScope.drawFlights(l: BoardLayout, theme: BoardTheme, flying: Fly
         var r = l.checker / 2 * (1f + lift)
         // A checker borne off gets smaller only on its last step, into the tray.
         if (f.target == Target.Off && step == steps - 1) r *= 1f - 0.6f * u
-        drawChecker(lerp(f.path[step], f.path[step + 1], eased), r, theme.checker(f.side), theme)
+        drawChecker(lerp(f.path[step], f.path[step + 1], eased), r, f.side, theme)
     }
     // Each stomp: a shock ring and a burst of dust from where the checker came down.
     for (stomp in landing.stomps) {
@@ -410,12 +413,19 @@ private fun UndoButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier
     }
 }
 
-/** The parts of the board that a move does not change: each point's shape and shading, and its number. */
+/**
+ * The parts of the board that a move does not change: each point's shape and shading, its number, and the wood's
+ * brushes for the Wood look.
+ */
 private class PaintedBoard(
     val layout: BoardLayout,
-    val points: List<Pair<Path, Brush>>,
+    val points: List<PaintedPoint>,
     val labels: List<Pair<TextLayoutResult, Offset>>,
+    val wood: WoodBrushes?,
 )
+
+/** A point's shape and its paint. On a wood board, a point is a stain mixed into the wood under it by [blend]. */
+private class PaintedPoint(val path: Path, val brush: Brush, val blend: BlendMode)
 
 private fun CacheDrawScope.paintBoard(l: BoardLayout, theme: BoardTheme, turn: Side, measurer: TextMeasurer): PaintedBoard {
     val style = TextStyle(
@@ -426,52 +436,66 @@ private fun CacheDrawScope.paintBoard(l: BoardLayout, theme: BoardTheme, turn: S
     )
     val points = (1..Board.POINTS).map { point ->
         val (a, b, tip) = l.triangle(point)
-        val shade = if (point % 2 == 1) theme.pointA else theme.pointB
+        val odd = point % 2 == 1
+        val shade = if (odd) theme.pointA else theme.pointB
         val path = Path().apply {
             moveTo(a.x, a.y)
             lineTo(b.x, b.y)
             lineTo(tip.x, tip.y)
             close()
         }
-        path to Brush.linearGradient(listOf(shade.start, shade.end), start = Offset(tip.x, a.y), end = tip)
+        // On wood, [BoardTheme.pointA] is multiplied into the field and [BoardTheme.pointB] screened over it, so the
+        // grain shows through both.
+        val blend = when {
+            theme.skin == null -> BlendMode.SrcOver
+            odd -> BlendMode.Multiply
+            else -> BlendMode.Screen
+        }
+        PaintedPoint(path, Brush.linearGradient(listOf(shade.start, shade.end), start = Offset(tip.x, a.y), end = tip), blend)
     }
     // Each player reads the numbers from their own side on their turn: Black's 1-point is White's 24-point.
     val labels = (1..Board.POINTS).map { point -> measurer.measure("${turn.distanceHome(point)}", style) to l.labelCentre(point) }
-    return PaintedBoard(l, points, labels)
+    return PaintedBoard(l, points, labels, theme.skin?.let { woodBrushes(it, l) })
 }
 
 private fun DrawScope.drawBoard(painted: PaintedBoard, theme: BoardTheme, turn: Side) {
     val l = painted.layout
+    val wood = painted.wood
+    if (wood != null) drawWoodFrame(l, wood) else drawPlainFrame(l, theme)
+    painted.points.forEach { drawPath(it.path, it.brush, blendMode = it.blend) }
+    if (wood != null) drawLacquer(l)
+    painted.labels.forEach { (text, centre) -> drawCentred(text, centre, turn.facing) }
+}
+
+/** The board of a plain look without its points: the frame, the fields and trays sunk into it, and the bar. */
+private fun DrawScope.drawPlainFrame(l: BoardLayout, theme: BoardTheme) {
     val corner = CornerRadius(14.dp.toPx())
     drawRoundRect(theme.frame.vertical(), cornerRadius = corner)
     drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(0f, 1.dp.toPx()), Size(size.width, 2.dp.toPx()), corner)
-    drawSunken(l.outerField, theme)
-    drawSunken(l.homeField, theme)
-    drawSunken(l.trayHalf(Side.BLACK), theme)
-    drawSunken(l.trayHalf(Side.WHITE), theme)
-    drawRoundRect(
-        Brush.horizontalGradient(listOf(theme.bar.end, theme.bar.start, theme.bar.end), l.bar.left, l.bar.right),
-        l.bar.topLeft,
-        l.bar.size,
-        CornerRadius(6.dp.toPx()),
-    )
-    painted.points.forEach { (path, brush) -> drawPath(path, brush) }
-    painted.labels.forEach { (text, centre) -> drawCentred(text, centre, turn.facing) }
+    for (r in listOf(l.outerField, l.homeField, l.trayHalf(Side.BLACK), l.trayHalf(Side.WHITE))) drawSunken(r, theme.fieldLight(r))
+    val bar = Brush.horizontalGradient(listOf(theme.bar.end, theme.bar.start, theme.bar.end), l.bar.left, l.bar.right)
+    drawRoundRect(bar, l.bar.topLeft, l.bar.size, CornerRadius(6.dp.toPx()))
 }
+
+/** A field or tray of a plain look: its colour, lit in the middle. */
+private fun BoardTheme.fieldLight(r: Rect): Brush =
+    Brush.radialGradient(listOf(field.start, field.end), r.center, maxOf(r.width, r.height) * 0.7f)
 
 /** Draws [text] with its middle at [centre], turned by [degrees]. */
 private fun DrawScope.drawCentred(text: TextLayoutResult, centre: Offset, degrees: Float) {
     rotate(degrees, centre) { drawText(text, topLeft = centre - Offset(text.size.width / 2f, text.size.height / 2f)) }
 }
 
-/** A field or tray, sunk into the frame: lit in the middle, with a shadow inside its top edge. */
-private fun DrawScope.drawSunken(r: Rect, theme: BoardTheme) {
-    val light = Brush.radialGradient(listOf(theme.field.start, theme.field.end), r.center, maxOf(r.width, r.height) * 0.7f)
-    drawRoundRect(light, r.topLeft, r.size, CornerRadius(8.dp.toPx()))
+/**
+ * A field or tray, sunk into the frame: filled with [fill], with a shadow inside its top edge ([shadow] its darkest)
+ * and its sides.
+ */
+internal fun DrawScope.drawSunken(r: Rect, fill: Brush, shadow: Float = 0.45f, corner: Float = 8.dp.toPx()) {
+    drawRoundRect(fill, r.topLeft, r.size, CornerRadius(corner))
     clipRect(r.left, r.top, r.right, r.bottom) {
         val depth = minOf(r.height * 0.06f, 18.dp.toPx())
-        val dark = Color.Black.copy(alpha = 0.45f)
-        val side = Color.Black.copy(alpha = 0.18f)
+        val dark = Color.Black.copy(alpha = shadow)
+        val side = Color.Black.copy(alpha = shadow * 0.4f)
         drawRect(Brush.verticalGradient(listOf(dark, Color.Transparent), r.top, r.top + depth), r.topLeft, Size(r.width, depth))
         drawRect(
             Brush.horizontalGradient(listOf(side, Color.Transparent), r.left, r.left + depth / 2),
@@ -509,13 +533,13 @@ private fun DrawScope.drawCheckers(l: BoardLayout, theme: BoardTheme, game: Game
         // still flying there, so it is left out once.
         val shown = count - maxOf(arriving(side, Target.Point(point)), if (picked == Target.Point(point)) 1 else 0)
         for (i in 0 until shown) {
-            drawChecker(l.checkerCentre(point, i, count) + nudge(Target.Point(point), side, i, shown), radius, theme.checker(side), theme)
+            drawChecker(l.checkerCentre(point, i, count) + nudge(Target.Point(point), side, i, shown), radius, side, theme)
         }
     }
     for (side in Side.entries) {
         val count = board.bar(side)
         val shown = count - maxOf(arriving(side, Target.Bar), if (picked == Target.Bar && side == game.turn) 1 else 0)
-        for (i in 0 until shown) drawChecker(l.barCentre(side, i) + nudge(Target.Bar, side, i, shown), radius, theme.checker(side), theme)
+        for (i in 0 until shown) drawChecker(l.barCentre(side, i) + nudge(Target.Bar, side, i, shown), radius, side, theme)
         val c = theme.checker(side)
         for (i in 0 until board.off(side) - arriving(side, Target.Off)) {
             val slab = l.offSlab(side, i)
@@ -539,23 +563,76 @@ private fun liftedFrom(l: BoardLayout, game: Game, picked: Target): Offset? {
 private fun DrawScope.drawLifted(l: BoardLayout, theme: BoardTheme, side: Side, centre: Offset, pulse: Float) {
     val radius = l.checker / 2
     drawCircle(theme.pickedRing.copy(alpha = 0.18f + 0.22f * pulse), radius * (1.35f + 0.2f * pulse), centre)
-    drawChecker(centre, radius * 1.08f, theme.checker(side), theme, lift = pulse)
+    drawChecker(centre, radius * 1.08f, side, theme, lift = pulse)
 }
 
 /**
- * One checker: a shadow under it, a face lit from the top left, a ring, and a thin rim. A lifted one ([lift] is the
- * pulse of its ring, 0 to 1) floats higher, with a gold ring.
+ * One checker of [side], turned on a lathe: a shadow under it, its side showing under the face, a face lit from the
+ * top left (wood in the Wood look, a plain colour in the others) with fine rings, a sunk centre, a rounded edge and a
+ * thin rim. A lifted one ([lift] is the pulse of its ring, 0 to 1) floats higher, with a gold ring.
  */
-internal fun DrawScope.drawChecker(centre: Offset, radius: Float, c: CheckerColours, theme: BoardTheme, lift: Float? = null,) {
+internal fun DrawScope.drawChecker(centre: Offset, radius: Float, side: Side, theme: BoardTheme, lift: Float? = null) {
+    val c = theme.checker(side)
     val lifted = lift != null
     val shadow = theme.shadow.copy(alpha = if (lifted) 0.55f else 0.6f)
-    drawCircle(shadow, radius * if (lifted) 1.06f else 1f, centre + Offset(0f, radius * if (lifted) 0.35f else 0.12f))
-    val light = centre + Offset(-radius * 0.3f, -radius * 0.4f)
-    drawCircle(Brush.radialGradient(0f to c.light, 0.45f to c.middle, 1f to c.dark, center = light, radius = radius * 1.6f), radius, centre)
-    drawCircle(c.rim, radius * 0.6f, centre, style = Stroke(radius * 0.06f))
+    drawCircle(shadow, radius * if (lifted) 1.06f else 1f, centre + Offset(0f, radius * if (lifted) 0.4f else 0.24f))
+    // The side: the checker stands up from the board.
+    drawCircle(c.edgeShadow, radius, centre + Offset(0f, radius * EDGE))
+    drawCircle(c.edge, radius, centre + Offset(0f, radius * EDGE / 2))
+    val skin = theme.skin
+    if (skin != null) {
+        // The grain moves with the checker.
+        translate(centre.x, centre.y) {
+            scale(radius / WoodSkin.FACE_RADIUS, Offset.Zero) { drawCircle(skin.face(side), WoodSkin.FACE_RADIUS, Offset.Zero) }
+        }
+    } else {
+        val light = centre + Offset(-radius * 0.3f, -radius * 0.4f)
+        drawCircle(
+            Brush.radialGradient(0f to c.light, 0.45f to c.middle, 1f to c.dark, center = light, radius = radius * 1.6f),
+            radius,
+            centre
+        )
+    }
+    LATHE_RINGS.forEach { drawCircle(c.ring, radius * it, centre, style = Stroke(radius * 0.035f)) }
+    val shine = Brush.radialGradient(listOf(c.shine, Color.Transparent), centre + Offset(-radius * 0.28f, -radius * 0.44f), radius * 0.9f)
+    drawCircle(shine, radius, centre)
+    // The sunk centre: its top edge in shadow, its bottom edge catching the light.
+    val sunk = radius * 0.66f
+    val box = Size(2 * sunk, 2 * sunk)
+    drawArc(Color.Black.copy(alpha = 0.35f), 190f, 160f, false, centre - Offset(sunk, sunk), box, style = Stroke(radius * 0.07f))
+    drawArc(
+        Color.White.copy(alpha = 0.3f),
+        20f,
+        140f,
+        false,
+        centre - Offset(sunk, sunk - radius * 0.03f),
+        box,
+        style = Stroke(
+            radius * 0.04f
+        )
+    )
+    // The rounded edge: light along the top, dark along the bottom.
+    val roll = Brush.verticalGradient(
+        listOf(Color.White.copy(alpha = 0.45f), Color.Transparent, Color.Black.copy(alpha = 0.3f)),
+        centre.y - radius,
+        centre.y + radius,
+    )
+    drawCircle(roll, radius * 0.96f, centre, style = Stroke(radius * 0.08f))
     drawCircle(c.rim, radius - 0.75.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
     if (lift != null) drawCircle(theme.pickedRing, radius + (2 + 2 * lift).dp.toPx(), centre, style = Stroke((3 + 1.5f * lift).dp.toPx()))
 }
+
+/**
+ * A canvas over the board in a graphics layer of its own: when its animation draws it again, the board under it is
+ * not drawn again.
+ */
+private val OwnLayer = Modifier.fillMaxSize().graphicsLayer { }
+
+/** How far a checker's side shows under its face, as a part of its radius. */
+private const val EDGE = 0.16f
+
+/** The rings turned into a checker's face, as parts of its radius. */
+private val LATHE_RINGS = listOf(0.22f, 0.36f, 0.5f, 0.8f, 0.9f)
 
 private fun DrawScope.drawCube(l: BoardLayout, theme: BoardTheme, game: Game, bottom: Side, measurer: TextMeasurer) {
     val side = l.checker * 0.82f
