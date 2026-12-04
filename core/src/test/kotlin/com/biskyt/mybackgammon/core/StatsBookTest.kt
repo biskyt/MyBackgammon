@@ -42,6 +42,18 @@ class StatsBookTest {
     }
 
     @Test
+    fun `in a match of games, a gammon won counts one point`() {
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 15), whiteOff = 14)
+        val start = Matches.start("Ann", "Bob", 3, id = 1, options = MatchOptions(games = true))
+        val match = Matches.move(start.copy(game = Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))), mv(1, 0, 2))
+        assertEquals(WinKind.GAMMON, (match.game.phase as Phase.Over).result.kind)
+        assertEquals(1, Totals.forGame(match).first { it.name == "Ann" }.points)
+        val (ann, _) = Totals.forPair(StatsBook().record(match).matches, "Ann", "Bob")
+        assertEquals(1, ann.points)
+        assertEquals(1, ann.gammons)
+    }
+
+    @Test
     fun `a match keeps its place in the book as it goes on`() {
         var first = blackWinsByDrop(Matches.start("Ann", "Bob", 5, id = 1).opened(FixedDice(3, 1)))
         val second = blackWinsByDrop(Matches.start("Cat", "Dan", 5, id = 2).opened(FixedDice(3, 1)))

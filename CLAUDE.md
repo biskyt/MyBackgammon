@@ -44,6 +44,11 @@ See also:
 - **Two players, one device** (pass and play). No computer player and no online play.
 - **Fully random dice:** `SecureDice` (core/Dice.kt) uses `SecureRandom.nextInt(6) + 1`. Nothing about the game changes a roll. `DiceTest` checks the faces with a chi-squared test.
 - **Full match rules:** a match to 1, 3, 5, 7, 9 or 11 points, or unlimited play. The doubling cube, gammons, backgammons and the Crawford rule.
+- **Best of games** (the owner, 2026-12-04): a match can be the best of 3, 5, 7 or 9 games ("Best of (games)" on the
+  New match screen, `MatchState.games`, `MatchOptions`). The first player to win more than half the games wins
+  (`MatchState.target`). Each game counts one, whatever its kind, so there is no cube (not drawn, no Double) and no
+  Crawford game. Each panel shows "best of 3" under the score, and the win texts show the games score. A gammon has
+  no celebration, and the stats count each game won as one point (`MatchSummary.inGames`).
 - **Automatic doubles** (the owner, 2026-12-03): an option for unlimited play only, off by default ("Automatic doubles"
   on the New match screen, `MatchState.automaticDoubles`, remembered by `Settings`). The first tie in a game's opening
   roll doubles the cube to 2, which stays in the middle (`Matches.openingRoll`: one automatic double in each game). The
@@ -56,7 +61,7 @@ See also:
 - **Each panel** shows the player's own pips left (large), the opponent's pips left (smaller and lighter), the match score and the buttons for that player.
   A tap on either count changes that panel to the checkers left ("MEN LEFT") and back (`UiState.menShown`, the owner,
   2026-12-02). The score's label is "MATCH", with "of 5" in small text for a match to 5 points
-  (`PanelInfo.matchLength`).
+  (`PanelInfo.matchOf`).
   Beside the opponent's pips is the player's lead (the owner, 2026-12-01): "+32" in green when ahead (fewer pips
   left), "−6" in red when behind, "0" when level (`leadText`).
 - **The opening roll** (`Phase.Opening`, the owner, 2026-12-02): the app rolls nothing by itself. At the start of each
@@ -64,8 +69,9 @@ See also:
   go. The higher die moves first, with both dice as its roll. On a tie, both roll again (`Matches.openingRoll`). Both
   opening dice stay where they landed until the first move (`UiState.opening`).
 - **The status after a roll** says "rolled 5 and 3", or "rolled double 6" for a double (`rolledText`).
-- **Moves:** tap a checker, then tap where it goes. Drag also works. One tap can use more than one die: the app
-  makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
+- **Moves:** tap a checker, then tap where it goes. Drag also works. With a checker on the bar, a tap where it can
+  enter moves it there, with no tap on the bar first (the owner, 2026-12-04, `GameViewModel.tap`). One tap can use
+  more than one die: the app makes each move on the way, by the way with the fewest hits (`Matches.pathTo`). The turn ends by itself after the
   last move. With no legal move left (none at all, or none after some moves: `Matches.mustPass`), the turn waits, and
   passes 2.2 seconds after the dice stop, or after the move that leaves no more moves (`rollMs`, `NO_MOVE_READ_MS`). Once the dice stop, a banner says "No moves
   available" or "No more moves available" to the mover (the owner, 2026-12-02). It springs up and shakes, in the half

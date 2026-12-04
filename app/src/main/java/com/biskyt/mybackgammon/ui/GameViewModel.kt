@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.DiceRoller
+import com.biskyt.mybackgammon.core.MatchOptions
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Move
@@ -123,12 +124,12 @@ class GameViewModel(
     val lastWhite: String? get() = settings.lastWhite
     val lastBlack: String? get() = settings.lastBlack
     val lastLength: Int get() = settings.lastLength
-    val lastAutomaticDoubles: Boolean get() = settings.lastAutomaticDoubles
+    val lastOptions: MatchOptions get() = settings.lastOptions
 
     /** A new match. The players' choices are remembered for the next one. */
-    fun newMatch(white: String, black: String, length: Int, automaticDoubles: Boolean = false) {
-        settings.rememberMatch(white, black, length, automaticDoubles)
-        setMatch(Matches.start(white, black, length, automaticDoubles = automaticDoubles))
+    fun newMatch(white: String, black: String, length: Int, options: MatchOptions = MatchOptions()) {
+        settings.rememberMatch(white, black, length, options)
+        setMatch(Matches.start(white, black, length, options = options))
         _state.update { it.copy(settingUp = false) }
     }
 
@@ -217,11 +218,16 @@ class GameViewModel(
     }
 
     /**
-     * A tap on the board. With a checker picked up, a tap where it can go moves it there. Otherwise a tap on a checker
-     * that can move picks it up, and a tap on the picked checker puts it down.
+     * A tap on the board. With a checker picked up, a tap where it can go moves it there. With a checker on the bar, a
+     * tap where it can enter moves it there, with no need to pick it up first (also a tap on the player's own checker
+     * there). A drag moves only the checker it picked up. Otherwise a tap on a checker that can move picks it up, and a
+     * tap on the picked checker puts it down.
      */
     fun tap(target: Target) {
-        if (tryMove(target)) return
+        val match = _state.value.match
+        // A checker on the bar must enter first, so a tap moves it when none is picked up.
+        val from = _state.value.picked ?: Target.Bar.takeIf { match != null && match.game.board.bar(match.game.turn) > 0 }
+        if (from != null && tryMove(from, target)) return
         val picked = _state.value.picked
         pick(target.takeIf { it != picked })
     }
@@ -231,7 +237,8 @@ class GameViewModel(
 
     /** A drag ends on [target]: the picked checker moves there if it can, else it goes back. True when it moved. */
     fun endDrag(target: Target?): Boolean {
-        val moved = target != null && tryMove(target)
+        val picked = _state.value.picked
+        val moved = target != null && picked != null && tryMove(picked, target)
         if (!moved) pick(null)
         return moved
     }
@@ -255,14 +262,13 @@ class GameViewModel(
     }
 
     /**
-     * Moves the picked checker to [target], if it can go there: with one die, or with more dice in one go (each move
+     * Moves the checker at [from] to [target], if it can go there: with one die, or with more dice in one go (each move
      * on the way is made). True when it moved.
      */
-    private fun tryMove(target: Target): Boolean {
+    private fun tryMove(from: Target, target: Target): Boolean {
         val match = _state.value.match ?: return false
-        val picked = _state.value.picked ?: return false
         val side = match.game.turn
-        val path = Matches.pathTo(match, picked.numberFor(side), target.numberFor(side)) ?: return false
+        val path = Matches.pathTo(match, from.numberFor(side), target.numberFor(side)) ?: return false
         val next = Matches.play(match, path)
         // A game that ended is in the stats: it cannot be taken back.
         setMatch(next, undo = if (next.game.phase is Phase.Over) emptyList() else _state.value.undo + match, play = Play(side, path))

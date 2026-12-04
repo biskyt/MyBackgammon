@@ -40,11 +40,11 @@ enum class Celebration(val confetti: Int, val fireworks: Int, val ms: Int) {
     companion object {
         /**
          * The celebration of [result]: a match won ([matchWon]) has the most, whatever the game's result. Else null for
-         * a single win or a dropped double.
+         * a single win or a dropped double, and in a match of games ([inGames]), where a gammon counts no more.
          */
-        fun of(result: GameResult, matchWon: Boolean = false): Celebration? = when {
+        fun of(result: GameResult, matchWon: Boolean = false, inGames: Boolean = false): Celebration? = when {
             matchWon -> MATCH
-            result.dropped -> null
+            result.dropped || inGames -> null
             result.kind == WinKind.GAMMON -> GAMMON
             result.kind == WinKind.BACKGAMMON -> BACKGAMMON
             else -> null

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,30 +35,35 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biskyt.mybackgammon.R
+import com.biskyt.mybackgammon.core.MatchOptions
 import com.biskyt.mybackgammon.core.Totals
 import com.biskyt.mybackgammon.data.BoardOptions
 import com.biskyt.mybackgammon.ui.game.BoardChoices
+import com.biskyt.mybackgammon.ui.game.ChipChoice
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
 import com.biskyt.mybackgammon.ui.theme.accentButtonColors
 import com.biskyt.mybackgammon.ui.theme.accentSwitchColors
 
-/** The match lengths on offer. 0 is unlimited play. */
+/** The match lengths in points on offer. 0 is unlimited play. */
 val MATCH_LENGTHS = listOf(1, 3, 5, 7, 9, 11, 0)
 
+/** The matches of games on offer: the best of 3 games, and so on. */
+val BEST_OF = listOf(3, 5, 7, 9)
+
 /**
- * The players' names, the match length (with automatic doubles for unlimited play) and the board options. [onBack] is
- * null when there is no match to go back to.
+ * The players' names, the match (to a number of points, the best of a number of games, or unlimited play with automatic
+ * doubles as an option) and the board options. [onBack] is null when there is no match to go back to.
  */
 @Composable
 fun NewMatchScreen(
     lastWhite: String?,
     lastBlack: String?,
     lastLength: Int,
-    lastAutomaticDoubles: Boolean,
+    lastOptions: MatchOptions,
     options: BoardOptions,
     onOptions: (BoardOptions) -> Unit,
-    onStart: (white: String, black: String, length: Int, automaticDoubles: Boolean) -> Unit,
+    onStart: (white: String, black: String, length: Int, options: MatchOptions) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val theme = LocalBoardTheme.current
@@ -69,7 +72,8 @@ fun NewMatchScreen(
     var white by rememberSaveable { mutableStateOf(lastWhite ?: defaultWhite) }
     var black by rememberSaveable { mutableStateOf(lastBlack ?: defaultBlack) }
     var length by rememberSaveable { mutableIntStateOf(lastLength) }
-    var automaticDoubles by rememberSaveable { mutableStateOf(lastAutomaticDoubles) }
+    var games by rememberSaveable { mutableStateOf(lastOptions.games) }
+    var automaticDoubles by rememberSaveable { mutableStateOf(lastOptions.automaticDoubles) }
     if (onBack != null) BackHandler(onBack = onBack)
     Box(
         Modifier
@@ -88,15 +92,18 @@ fun NewMatchScreen(
                 NameField(stringResource(R.string.name_white), white, { white = it }, Modifier.weight(1f))
                 NameField(stringResource(R.string.name_black), black, { black = it }, Modifier.weight(1f))
             }
-            Label(stringResource(R.string.match_length))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MATCH_LENGTHS.forEach { n ->
-                    FilterChip(
-                        selected = n == length,
-                        onClick = { length = n },
-                        label = { Text(if (n == 0) stringResource(R.string.length_unlimited) else "$n") },
-                    )
-                }
+            // One choice in two rows: a match to a number of points (or unlimited), or the best of a number of games.
+            // Only the row in use marks its length.
+            val unlimited = stringResource(R.string.length_unlimited)
+            Label(stringResource(R.string.match_points))
+            ChipChoice(MATCH_LENGTHS, length.takeIf { !games }, { if (it == 0) unlimited else "$it" }) {
+                length = it
+                games = false
+            }
+            Label(stringResource(R.string.match_games))
+            ChipChoice(BEST_OF, length.takeIf { games }, { "$it" }, { stringResource(R.string.best_of_games, it) }) {
+                length = it
+                games = true
             }
             // Automatic doubles are a rule for unlimited play, so a match to a number of points does not offer them.
             if (length == 0) AutomaticDoubles(automaticDoubles) { automaticDoubles = it }
@@ -107,7 +114,7 @@ fun NewMatchScreen(
                 // The stats know a player by name, so the two players need two names.
                 val sameName = Totals.samePlayer(whiteName, blackName)
                 Button(
-                    onClick = { onStart(whiteName, blackName, length, automaticDoubles) },
+                    onClick = { onStart(whiteName, blackName, length, MatchOptions(games, automaticDoubles)) },
                     enabled = !sameName,
                     colors = accentButtonColors(),
                 ) { Text(stringResource(R.string.start), fontSize = 17.sp) }

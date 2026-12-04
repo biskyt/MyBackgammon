@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import androidx.core.content.edit
 import androidx.core.util.readText
 import androidx.core.util.writeText
+import com.biskyt.mybackgammon.core.MatchOptions
 import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Side
 import com.biskyt.mybackgammon.core.StatsBook
@@ -103,14 +104,16 @@ class Settings(context: Context) {
     val lastWhite: String? get() = prefs.getString(WHITE, null)
     val lastBlack: String? get() = prefs.getString(BLACK, null)
     val lastLength: Int get() = prefs.getInt(LENGTH, DEFAULT_LENGTH)
-    val lastAutomaticDoubles: Boolean get() = prefs.getBoolean(AUTOMATIC_DOUBLES, false)
+    val lastOptions: MatchOptions
+        get() = MatchOptions(games = prefs.getBoolean(GAMES, false), automaticDoubles = prefs.getBoolean(AUTOMATIC_DOUBLES, false))
 
-    fun rememberMatch(white: String, black: String, length: Int, automaticDoubles: Boolean) {
+    fun rememberMatch(white: String, black: String, length: Int, options: MatchOptions) {
         prefs.edit {
             putString(WHITE, white)
             putString(BLACK, black)
             putInt(LENGTH, length)
-            putBoolean(AUTOMATIC_DOUBLES, automaticDoubles)
+            putBoolean(GAMES, options.games)
+            putBoolean(AUTOMATIC_DOUBLES, options.automaticDoubles)
         }
     }
 
@@ -122,6 +125,7 @@ class Settings(context: Context) {
         const val BLACK = "black"
         const val LENGTH = "length"
         const val AUTOMATIC_DOUBLES = "automatic_doubles"
+        const val GAMES = "games"
         const val DEFAULT_LENGTH = 5
     }
 }

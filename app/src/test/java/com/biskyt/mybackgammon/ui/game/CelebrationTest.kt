@@ -26,6 +26,10 @@ class CelebrationTest {
                 assertEquals(Celebration.MATCH, Celebration.of(result, matchWon = true))
             }
         }
+        // In a match of games, a gammon counts no more than a single win: only the match won is celebrated.
+        val gammon = GameResult(Side.BLACK, WinKind.GAMMON, cube = 1)
+        assertEquals(null, Celebration.of(gammon, inGames = true))
+        assertEquals(Celebration.MATCH, Celebration.of(gammon, matchWon = true, inGames = true))
         assertTrue(Celebration.MATCH.confetti >= Celebration.BACKGAMMON.confetti)
         assertTrue(Celebration.MATCH.fireworks > Celebration.BACKGAMMON.fireworks)
     }

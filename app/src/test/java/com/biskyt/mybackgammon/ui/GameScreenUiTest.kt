@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.biskyt.mybackgammon.core.Board
@@ -91,7 +92,7 @@ class GameScreenUiTest {
     @Test
     fun `each player rolls their own die to start, and the higher die moves first`() {
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Start").performScrollTo().performClick()
         compose.waitForIdle()
         val white = hasAnyAncestor(hasTestTag(panelTag(Side.WHITE)))
         val black = hasAnyAncestor(hasTestTag(panelTag(Side.BLACK)))
@@ -110,6 +111,17 @@ class GameScreenUiTest {
     }
 
     @Test
+    fun `a best of 3 match counts games, and each panel says so`() {
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithContentDescription("Best of 3 games").performClick()
+        start()
+        val match = vm.state.value.match!!
+        assertTrue(match.games)
+        assertEquals(3, match.length)
+        for (side in Side.entries) compose.onNode(hasText("best of 3") and hasAnyAncestor(hasTestTag(panelTag(side)))).assertIsDisplayed()
+    }
+
+    @Test
     fun `in unlimited play, automatic doubles double the cube on a tie in the opening roll`() {
         val ties = viewModel(4, 4)
         compose.setContent { AppRoot(ties) }
@@ -117,7 +129,7 @@ class GameScreenUiTest {
         compose.onNodeWithText("Automatic doubles").assertDoesNotExist()
         compose.onNodeWithText("Unlimited").performClick()
         compose.onNodeWithText("Automatic doubles").performClick()
-        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Start").performScrollTo().performClick()
         compose.waitForIdle()
         assertTrue(ties.state.value.match!!.automaticDoubles)
         for (side in Side.entries) compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(side)))).performClick()
@@ -204,7 +216,7 @@ class GameScreenUiTest {
 
     /** Starts the match from the New match screen, and makes the opening roll: White, then Black. */
     private fun start() {
-        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Start").performScrollTo().performClick()
         compose.waitForIdle()
         for (side in Side.entries) compose.onNode(hasText("Roll") and hasAnyAncestor(hasTestTag(panelTag(side)))).performClick()
         compose.waitForIdle()

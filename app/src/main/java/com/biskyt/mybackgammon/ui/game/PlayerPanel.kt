@@ -73,8 +73,8 @@ data class PanelInfo(
     /** "MATCH", or "MATCH · CRAWFORD" in the Crawford game. */
     val scoreLabel: String,
     val score: Int,
-    /** The points that win the match, or null for a match with no limit. */
-    val matchLength: Int?,
+    /** What wins the match under the score, "of 5" or "best of 3", or null for a match with no limit. */
+    val matchOf: String?,
     val buttons: List<PanelButton>,
     val onCount: () -> Unit,
 ) {
@@ -170,8 +170,8 @@ fun PlayerPanel(info: PanelInfo, sizes: PanelSizes, onMenu: () -> Unit, modifier
             sizes = sizes,
             modifier = Modifier.widthIn(min = 64.dp),
         ) {
-            // "of 5": the points that win the match, less clear than the score.
-            info.matchLength?.let { Small(stringResource(R.string.match_of, it), theme.muted, sizes) }
+            // "of 5" or "best of 3": what wins the match, less clear than the score.
+            info.matchOf?.let { Small(it, theme.muted, sizes) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(sizes.button, theme, onMenu)

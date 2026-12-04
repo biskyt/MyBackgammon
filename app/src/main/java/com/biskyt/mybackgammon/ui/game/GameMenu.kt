@@ -3,6 +3,7 @@ package com.biskyt.mybackgammon.ui.game
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -18,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -80,12 +83,27 @@ fun GameMenu(
     }
 }
 
-/** A row of chips, one for each of [options], with [selected] on. */
+/**
+ * A row of chips, one for each of [options], with [selected] on (none when null). The row wraps on a narrow screen.
+ * [describe] gives a chip a fuller name for screen readers, when its label alone is not clear.
+ */
 @Composable
-private fun <T> ChipChoice(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun <T> ChipChoice(
+    options: List<T>,
+    selected: T?,
+    label: @Composable (T) -> String,
+    describe: (@Composable (T) -> String)? = null,
+    onPick: (T) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
-            FilterChip(selected = option == selected, onClick = { onPick(option) }, label = { Text(label(option)) })
+            val description = describe?.invoke(option)
+            FilterChip(
+                selected = option == selected,
+                onClick = { onPick(option) },
+                label = { Text(label(option)) },
+                modifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier,
+            )
         }
     }
 }
