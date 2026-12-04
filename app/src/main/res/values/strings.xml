@@ -87,6 +87,7 @@
     <string name="automatic_doubles_detail">A tie in the opening roll doubles the cube, once in each game.</string>
     <string name="look_classic">Classic</string>
     <string name="look_navy">Navy and turquoise</string>
+    <string name="look_wood">Wood</string>
     <string name="start">Start</string>
     <string name="back_to_game">Back to the game</string>
     <string name="names_differ">Give the two players different names.</string>

@@ -1,0 +1,8 @@
+The wood textures of the Wood look (res/drawable-nodpi/wood_frame.jpg and wood_field.jpg)
+come from Poly Haven (https://polyhaven.com): "Cherry Veneer" and "Silver Oak Veneer 01". Their colours were changed
+for the app.
+
+Poly Haven gives its assets under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The boxwood and ebony textures of the checkers (wood_boxwood.jpg and wood_ebony.jpg) were made for this app.

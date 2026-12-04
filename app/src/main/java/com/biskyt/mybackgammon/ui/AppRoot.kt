@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biskyt.mybackgammon.R
 import com.biskyt.mybackgammon.ui.game.GameScreen
-import com.biskyt.mybackgammon.ui.theme.BoardTheme
 import com.biskyt.mybackgammon.ui.theme.Fonts
 import com.biskyt.mybackgammon.ui.theme.LocalBoardTheme
+import com.biskyt.mybackgammon.ui.theme.rememberBoardTheme
 
 /** Narrower than this and held upright (a folded phone's cover screen), the app asks the player to turn the phone. */
 val NARROW = 600.dp
@@ -38,7 +38,7 @@ private const val GAME = "game"
 @Composable
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val theme = BoardTheme.of(state.options.look)
+    val theme = rememberBoardTheme(state.options.look)
     val colours = remember(theme) {
         darkColorScheme(primary = theme.accentText, secondaryContainer = theme.accent, onSecondaryContainer = theme.text)
     }

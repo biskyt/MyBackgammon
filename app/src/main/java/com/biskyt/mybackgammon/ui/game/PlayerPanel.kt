@@ -259,8 +259,15 @@ internal fun leadText(lead: Int): String = when {
 /** A checker of [side]'s colour, to show which colour the player has. */
 @Composable
 private fun Chip(side: Side, size: Dp, theme: BoardTheme) {
-    Canvas(Modifier.size(size)) { drawChecker(center, this.size.minDimension / 2, theme.checker(side), theme) }
+    Canvas(Modifier.size(size)) {
+        // The checker's side and shadow show under it: the whole checker is CHIP_HEIGHT radii high, inside the chip.
+        val r = this.size.minDimension / CHIP_HEIGHT
+        drawChecker(Offset(this.size.width / 2, r), r, side, theme)
+    }
 }
+
+/** How many radii high a checker is drawn, with its side and its shadow under it. */
+private const val CHIP_HEIGHT = 2.24f
 
 @Composable
 private fun MenuButton(size: Dp, theme: BoardTheme, onClick: () -> Unit) {

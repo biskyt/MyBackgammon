@@ -27,9 +27,14 @@ import com.biskyt.mybackgammon.data.Settings
 import com.biskyt.mybackgammon.ui.game.BOARD_TAG
 import com.biskyt.mybackgammon.ui.game.BoardLayout
 import com.biskyt.mybackgammon.ui.game.panelTag
+import com.biskyt.mybackgammon.ui.theme.BoardTheme
+import com.biskyt.mybackgammon.ui.theme.Look
+import com.biskyt.mybackgammon.ui.theme.rememberBoardTheme
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -212,6 +217,32 @@ class GameScreenUiTest {
         tapPoint(5)
         compose.waitForIdle()
         assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+    }
+
+    @Test
+    fun `the Wood look is chosen on the New match screen and kept`() {
+        compose.setContent { AppRoot(vm) }
+        compose.onNodeWithText("Wood").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(Look.WOOD, vm.state.value.options.look)
+        start()
+        compose.onNodeWithTag(BOARD_TAG).assertIsDisplayed()
+        // A move on the wood board works as on the others.
+        tapPoint(8)
+        tapPoint(5)
+        compose.waitForIdle()
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 5))
+        assertEquals(Look.WOOD, viewModel(1).state.value.options.look)
+    }
+
+    @Test
+    fun `only the Wood look's theme has the wood pictures`() {
+        val themes = mutableMapOf<Look, BoardTheme>()
+        compose.setContent { Look.entries.forEach { themes[it] = rememberBoardTheme(it) } }
+        compose.waitForIdle()
+        assertNotNull(themes.getValue(Look.WOOD).skin)
+        assertNull(themes.getValue(Look.CLASSIC).skin)
+        assertNull(themes.getValue(Look.NAVY).skin)
     }
 
     /** Starts the match from the New match screen, and makes the opening roll: White, then Black. */

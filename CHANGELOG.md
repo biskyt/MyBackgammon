@@ -35,7 +35,9 @@
 - The stats show the pips from doubles.
 - Choose which player sits at the bottom of the screen.
 - Choose which way White plays: anticlockwise or clockwise.
-- Choose the Classic look or Navy and turquoise.
+- Choose the Classic look, Navy and turquoise, or Wood.
+- The Wood look has a cherry and oak board with brass hinges, and boxwood and ebony checkers.
+- The checkers look turned on a lathe, with rings and a sunk centre.
 - The game works on foldable phones, open or closed and held sideways.
 - The match in play is kept when you close the app.
 - See the stats of each match, of each pair of players, and of all players.

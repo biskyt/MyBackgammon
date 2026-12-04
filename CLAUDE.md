@@ -112,7 +112,16 @@ See also:
   darker than the white checkers.
 - **The panel of the player who must act now** always has the accent frame, also while they move.
 - **No point shows a highlight for a possible move.** A picked-up checker lifts and gets a pulsing gold ring and glow.
-- **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the other. Both have black and white checkers on a dark screen.
+- **Looks:** traditional, with depth, not futuristic. Classic (red and white points on a dark grey board) is the default. Navy and turquoise (on a cream board) is the second. Both have black and white checkers on a dark screen.
+- **Wood look** (the owner, 2026-12-04, `Look.WOOD`): a light cherry frame with mitred corners, light oak fields,
+  burgundy and pale stained points (drawn with Multiply and Screen over the wood: `PaintedPoint.blend` in
+  `paintBoard`), sunk trays, a fold seam and two brass hinges on the bar (`ui/game/WoodBoard.kt`). The checkers are
+  boxwood and ebony. Only this look uses wood. The pictures are in `res/drawable-nodpi` (`WoodSkin`, loaded only for
+  this look, by `rememberBoardTheme`). The cherry and oak are Poly Haven CC0 veneers with their colours changed
+  (`assets/licences/PolyHaven-CC0.txt`), and the boxwood and ebony are made by a script.
+- **Turned checkers** (`drawChecker` in BoardView.kt, every look): a side, lathe rings, a sunk centre and a rounded
+  edge. Each look gives its colours (`CheckerColours`). On the Wood look the face is the wood picture, which moves
+  with the checker.
 - **Foldable phones (Galaxy Z Fold 6):** the open screen in either orientation, and the cover screen held sideways. A narrow screen held upright shows "Turn your phone sideways".
 - **Stats:** the game in play (its cube and dice, `Totals.forGame`), this match, each pair of players and all players,
   with Clear stats (after a question).

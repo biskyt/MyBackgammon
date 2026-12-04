@@ -116,7 +116,13 @@ internal fun <T> ChipChoice(
 fun BoardChoices(options: BoardOptions, onOptions: (BoardOptions) -> Unit, heading: @Composable (String) -> Unit) {
     heading(stringResource(R.string.menu_look))
     ChipChoice(Look.entries, options.look, { option ->
-        stringResource(if (option == Look.CLASSIC) R.string.look_classic else R.string.look_navy)
+        stringResource(
+            when (option) {
+                Look.CLASSIC -> R.string.look_classic
+                Look.NAVY -> R.string.look_navy
+                Look.WOOD -> R.string.look_wood
+            },
+        )
     }) { onOptions(options.copy(look = it)) }
     heading(stringResource(R.string.direction_title))
     ChipChoice(listOf(false, true), options.whiteClockwise, { option ->
