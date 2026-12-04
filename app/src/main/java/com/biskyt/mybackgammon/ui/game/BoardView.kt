@@ -113,6 +113,7 @@ fun Modifier.upsideDown(on: Boolean): Modifier = if (on) rotate(180f) else this
 @Composable
 fun BoardView(
     game: Game,
+    showCube: Boolean,
     picked: Target?,
     rolledAt: Long?,
     opening: OpeningDice?,
@@ -186,7 +187,7 @@ fun BoardView(
         Canvas(Modifier.fillMaxSize()) {
             val l = BoardLayout(size.width, size.height, clockwise)
             drawCheckers(l, theme, game, picked, Effects(flying.landing.flights, refused?.target, refusedShake.value))
-            drawCube(l, theme, game, bottom, measurer)
+            if (showCube) drawCube(l, theme, game, bottom, measurer)
         }
         // The dice in a layer of their own: their tumble draws only this layer again. The first turn's dice show where
         // the opening roll left them, until the first move.

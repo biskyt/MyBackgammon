@@ -240,8 +240,31 @@ class MatchTest {
     }
 
     @Test
+    fun `a best of 3 match counts games, has no cube and no Crawford game, and ends at 2 games`() {
+        val start = Matches.start("Ann", "Bob", 3, options = MatchOptions(games = true))
+        assertTrue(start.games)
+        assertEquals(2, start.target)
+        // Black's turn to roll: no double in a match of games.
+        assertEquals(setOf(Action.ROLL), Matches.actions(toRoll(start), Side.BLACK))
+        // White wins a gammon: it counts as one game.
+        val end = board(white = mapOf(1 to 1), black = mapOf(20 to 15), whiteOff = 14)
+        fun whiteWins(match: MatchState) =
+            Matches.move(match.copy(game = Game(end, Side.WHITE, Phase.Moving(listOf(2, 1), end))), mv(1, 0, 2))
+        var match = whiteWins(start)
+        assertEquals(1, match.score(Side.WHITE))
+        assertNull(match.winner)
+        // One game from the match: no Crawford game.
+        match = Matches.nextGame(match)
+        assertFalse(match.game.crawford)
+        match = whiteWins(match)
+        assertEquals(Side.WHITE, match.winner)
+        // A match of games needs a length: unlimited play stays a match of points.
+        assertFalse(Matches.start("Ann", "Bob", 0, options = MatchOptions(games = true)).games)
+    }
+
+    @Test
     fun `with automatic doubles, the first tie of a game doubles the cube`() {
-        val start = Matches.start("Ann", "Bob", 0, automaticDoubles = true)
+        val start = Matches.start("Ann", "Bob", 0, options = MatchOptions(automaticDoubles = true))
         // Two ties, then Black's 3 beats White's 1: only the first tie doubles.
         val opened = start.opened(FixedDice(4, 4, 2, 2, 1, 3))
         assertEquals(Cube(2), opened.game.cube)
@@ -250,7 +273,7 @@ class MatchTest {
         assertEquals(Cube(), Matches.nextGame(Matches.drop(opened.copy(game = opened.game.copy(phase = Phase.DoubleOffered)))).game.cube)
         // Off, or in a match to a number of points, a tie does not double.
         assertEquals(Cube(), Matches.start("Ann", "Bob", 0).opened(FixedDice(4, 4, 1, 3)).game.cube)
-        val match = Matches.start("Ann", "Bob", 5, automaticDoubles = true)
+        val match = Matches.start("Ann", "Bob", 5, options = MatchOptions(automaticDoubles = true))
         assertFalse(match.automaticDoubles)
         assertEquals(Cube(), match.opened(FixedDice(4, 4, 1, 3)).game.cube)
     }
@@ -264,8 +287,11 @@ class MatchTest {
     }
 
     /** A match where Black is to roll, after White's opening 3-1. */
-    private fun toRoll(length: Int = 5): MatchState {
-        var match = Matches.start("Ann", "Bob", length).opened(FixedDice(3, 1))
+    private fun toRoll(length: Int = 5): MatchState = toRoll(Matches.start("Ann", "Bob", length))
+
+    /** [start] with Black to roll, after White's opening 3-1. */
+    private fun toRoll(start: MatchState): MatchState {
+        var match = start.opened(FixedDice(3, 1))
         match = Matches.move(match, mv(8, 5, 3))
         match = Matches.move(match, mv(6, 5, 1))
         return Matches.endTurn(match)

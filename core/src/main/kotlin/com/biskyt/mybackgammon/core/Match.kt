@@ -84,7 +84,9 @@ data class GameRecord(val result: GameResult, val stats: Stats, val crawford: Bo
 
 /**
  * A match between two named players, to [length] points. A length of 0 is unlimited (money play: no Crawford game).
- * With [automaticDoubles] (unlimited play only), a tie in the opening roll doubles the cube, once in each game.
+ * With [games], the match is the best of [length] games: each game won counts one, whatever its cube or kind, so it has
+ * no cube and no Crawford game. With [automaticDoubles] (unlimited play only), a tie in the opening roll doubles the
+ * cube, once in each game.
  */
 @Serializable
 data class MatchState(
@@ -96,13 +98,21 @@ data class MatchState(
     /** The match's id: when it started, in milliseconds. The stats keep each match under its id. */
     val id: Long = 0,
     val automaticDoubles: Boolean = false,
+    val games: Boolean = false,
 ) {
     fun name(side: Side): String = if (side == Side.WHITE) white else black
 
-    fun score(side: Side): Int = history.filter { it.result.winner == side }.sumOf { it.result.points }
+    /** [side]'s points, or in a match of games, the games they won. */
+    fun score(side: Side): Int = history.filter { it.result.winner == side }.sumOf { if (games) 1 else it.result.points }
 
-    /** The match winner, when one player has reached the match length. */
-    val winner: Side? get() = if (length == 0) null else Side.entries.firstOrNull { score(it) >= length }
+    /** The score that wins the match: [length] points, or more than half of [length] games. 0 for unlimited play. */
+    val target: Int get() = if (games) length / 2 + 1 else length
+
+    /** False in a match of games: each game counts one, so the cube means nothing. */
+    val hasCube: Boolean get() = !games
+
+    /** The match winner, when one player has reached the [target]. */
+    val winner: Side? get() = if (length == 0) null else Side.entries.firstOrNull { score(it) >= target }
 
     /** The number of the game in play, or of the game that just ended. */
     val gameNumber: Int get() = history.size + if (game.phase is Phase.Over) 0 else 1
@@ -110,6 +120,9 @@ data class MatchState(
     /** The stats of the whole match: the finished games and the game in play. */
     val stats: Stats get() = history.fold(if (game.phase is Phase.Over) Stats() else game.stats) { sum, g -> sum + g.stats }
 }
+
+/** How a match is won, apart from its length: see [MatchState.games] and [MatchState.automaticDoubles]. */
+data class MatchOptions(val games: Boolean = false, val automaticDoubles: Boolean = false)
 
 /** What a player can do with the buttons in their panel. */
 enum class Action { ROLL, DOUBLE, TAKE, DROP, NEXT_GAME }
@@ -119,23 +132,23 @@ object Matches {
     private const val MAX_CUBE = 64
 
     /**
-     * A new match. The first game starts with the opening roll: see [Phase.Opening]. A match to a number of points has
-     * no automatic doubles: they are a rule for unlimited play.
+     * A new match. The first game starts with the opening roll: see [Phase.Opening]. A match to a number of points or
+     * games has no automatic doubles: they are a rule for unlimited play. A match of games needs a length.
      */
     fun start(
         white: String,
         black: String,
         length: Int,
         id: Long = System.currentTimeMillis(),
-        automaticDoubles: Boolean = false,
+        options: MatchOptions = MatchOptions(),
     ): MatchState = MatchState(
         white,
         black,
         length,
         openingGame(crawford = false),
         id = id,
-        automaticDoubles =
-        automaticDoubles && length == 0
+        automaticDoubles = options.automaticDoubles && length == 0,
+        games = options.games && length > 0,
     )
 
     /**
@@ -208,10 +221,11 @@ object Matches {
     /** True when a checker at [from] (board numbers, see [Side]) can move now. */
     fun canMoveFrom(state: MatchState, from: Int): Boolean = nextMoves(state).any { it.from == from }
 
-    /** True when the player whose turn it is can offer a double now. */
+    /** True when the player whose turn it is can offer a double now. A match of games and the Crawford game have none. */
     fun canDouble(state: MatchState): Boolean {
         val game = state.game
         return game.phase == Phase.ToRoll &&
+            state.hasCube &&
             !game.crawford &&
             game.cube.value < MAX_CUBE &&
             (game.cube.owner == null || game.cube.owner == game.turn)
@@ -330,7 +344,7 @@ object Matches {
     fun nextGame(state: MatchState): MatchState {
         require(state.game.phase is Phase.Over && state.winner == null) { "The game or the match is not over" }
         val crawfordUsed = state.history.any { it.crawford }
-        val crawford = state.length > 0 && !crawfordUsed && Side.entries.any { state.score(it) == state.length - 1 }
+        val crawford = state.length > 0 && !state.games && !crawfordUsed && Side.entries.any { state.score(it) == state.length - 1 }
         return state.copy(game = openingGame(crawford))
     }
 

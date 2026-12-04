@@ -5,6 +5,8 @@ import com.biskyt.mybackgammon.core.Action
 import com.biskyt.mybackgammon.core.Board
 import com.biskyt.mybackgammon.core.Cube
 import com.biskyt.mybackgammon.core.FixedDice
+import com.biskyt.mybackgammon.core.Game
+import com.biskyt.mybackgammon.core.MatchState
 import com.biskyt.mybackgammon.core.Matches
 import com.biskyt.mybackgammon.core.Phase
 import com.biskyt.mybackgammon.core.Side
@@ -73,6 +75,20 @@ class GameViewModelTest {
         vm.tap(Target.Point(2)) // 6 pips: no die
         assertEquals(Board.START, vm.state.value.match!!.game.board)
         assertNull(vm.state.value.picked)
+    }
+
+    @Test
+    fun `with a checker on the bar, a tap where it can enter moves it there`() {
+        val start = board(white = mapOf(6 to 14), whiteBar = 1, black = mapOf(19 to 15))
+        MatchStore(dir).save(MatchState("Ann", "Bob", 5, Game(start, Side.WHITE, Phase.Moving(listOf(3, 1), start))))
+        val vm = vm()
+        // 5 pips in: no die. Nothing moves.
+        vm.tap(Target.Point(20))
+        assertEquals(1, vm.state.value.match!!.game.board.bar(Side.WHITE))
+        // 3 pips in: the checker on the bar enters, with no tap on the bar first.
+        vm.tap(Target.Point(22))
+        assertEquals(0, vm.state.value.match!!.game.board.bar(Side.WHITE))
+        assertEquals(1, vm.state.value.match!!.game.board.count(Side.WHITE, 22))
     }
 
     @Test

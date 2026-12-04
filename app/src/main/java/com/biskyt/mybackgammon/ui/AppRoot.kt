@@ -57,7 +57,7 @@ fun AppRoot(vm: GameViewModel) {
                     lastWhite = vm.lastWhite,
                     lastBlack = vm.lastBlack,
                     lastLength = vm.lastLength,
-                    lastAutomaticDoubles = vm.lastAutomaticDoubles,
+                    lastOptions = vm.lastOptions,
                     options = state.options,
                     onOptions = vm::setOptions,
                     onStart = vm::newMatch,

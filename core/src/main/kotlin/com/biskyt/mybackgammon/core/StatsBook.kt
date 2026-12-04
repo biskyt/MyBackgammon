@@ -2,7 +2,10 @@ package com.biskyt.mybackgammon.core
 
 import kotlinx.serialization.Serializable
 
-/** The finished games of one match, for the stats. [winner] is set when the match is won. */
+/**
+ * The finished games of one match, for the stats. [winner] is set when the match is won. [inGames] is true for a match
+ * of games ([MatchState.games]), where each game won counts one point.
+ */
 @Serializable
 data class MatchSummary(
     val id: Long,
@@ -10,6 +13,7 @@ data class MatchSummary(
     val black: String,
     val games: List<GameRecord>,
     val winner: Side? = null,
+    val inGames: Boolean = false,
 ) {
     fun name(side: Side): String = if (side == Side.WHITE) white else black
 }
@@ -39,7 +43,7 @@ data class StatsBook(
     fun summaryOf(match: MatchState): MatchSummary? {
         val games = match.history.drop(if (match.id == clearedMatch) clearedGames else 0)
         if (games.isEmpty()) return null
-        return MatchSummary(match.id, match.white, match.black, games, match.winner)
+        return MatchSummary(match.id, match.white, match.black, games, match.winner, inGames = match.games)
     }
 
     /** An empty book. The games of [current] (the match in play) that finished already stay out of it. */
@@ -104,7 +108,13 @@ object Totals {
                 match.name(side),
                 games = if (over != null) 1 else 0,
                 gamesWon = if (won) 1 else 0,
-                points = if (won) over.points else 0,
+                points = if (!won) {
+                    0
+                } else if (match.games) {
+                    1
+                } else {
+                    over.points
+                },
                 gammons = if (won && over.kind == WinKind.GAMMON) 1 else 0,
                 backgammons = if (won && over.kind == WinKind.BACKGAMMON) 1 else 0,
                 highestCube = game.cube.value,
@@ -122,7 +132,7 @@ object Totals {
             matchesWon = t.matchesWon + if (match.winner == side) 1 else 0,
             games = t.games + match.games.size,
             gamesWon = t.gamesWon + won.size,
-            points = t.points + won.sumOf { it.result.points },
+            points = t.points + if (match.inGames) won.size else won.sumOf { it.result.points },
             gammons = t.gammons + won.count { it.result.kind == WinKind.GAMMON },
             backgammons = t.backgammons + won.count { it.result.kind == WinKind.BACKGAMMON },
             highestCube = maxOf(t.highestCube, match.games.maxOf { it.result.cube }),

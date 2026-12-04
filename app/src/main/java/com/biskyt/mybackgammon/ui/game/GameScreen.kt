@@ -74,6 +74,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BoardView(
                     game = match.game,
+                    showCube = match.hasCube,
                     picked = state.picked,
                     rolledAt = state.rolledAt,
                     opening = state.opening,
@@ -117,7 +118,7 @@ fun GameScreen(vm: GameViewModel, match: MatchState, state: UiState) {
                         val winnerAtTop = over.result.winner == top
                         // Only for a game that ended in this run of the app (see UiState.endedAt).
                         state.endedAt?.let { at ->
-                            Celebration.of(over.result, matchWon = match.winner != null)?.let {
+                            Celebration.of(over.result, matchWon = match.winner != null, inGames = match.games)?.let {
                                 CelebrationLayer(it, at, winnerAtTop, Modifier.fillMaxSize())
                             }
                         }
@@ -245,7 +246,9 @@ private fun panelInfo(vm: GameViewModel, match: MatchState, side: Side, upsideDo
         showMen = showMen,
         scoreLabel = context.getString(scoreLabel),
         score = match.score(side),
-        matchLength = match.length.takeIf { it > 0 },
+        matchOf = match.length.takeIf { it > 0 }?.let {
+            context.getString(if (match.games) R.string.match_best_of else R.string.match_of, it)
+        },
         buttons = buttons,
         onCount = { vm.changeCount(side) },
     )
@@ -298,7 +301,8 @@ private fun winText(match: MatchState, over: Phase.Over): Pair<String, String> {
         result.kind == WinKind.BACKGAMMON -> stringResource(R.string.win_backgammon, name)
         else -> stringResource(R.string.win_single, name)
     }
-    val detail = if (match.winner != null) {
+    // In a match of games, each game counts one: the score says more than the points.
+    val detail = if (match.winner != null || match.games) {
         stringResource(R.string.win_score, match.score(result.winner), match.score(result.winner.other))
     } else {
         pluralStringResource(R.plurals.win_points, result.points, result.points)
@@ -317,9 +321,7 @@ private fun resultText(context: Context, match: MatchState, over: Phase.Over, si
         else -> R.string.result_you_win to R.string.result_they_win
     }
     val text = if (result.winner == side) context.getString(mine) else context.getString(theirs, winner)
-    return if (match.winner !=
-        null
-    ) {
+    return if (match.winner != null || match.games) {
         text
     } else {
         context.resources.getQuantityString(R.plurals.result_points, result.points, text, result.points)

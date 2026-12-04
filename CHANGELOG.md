@@ -9,9 +9,11 @@
 - Each panel shows how far ahead or behind the player is in pips.
 - A double shows as "rolled double 6".
 - Play a match to 1, 3, 5, 7, 9 or 11 points, or without a limit.
+- Play the best of 3, 5, 7 or 9 games, with no doubling cube.
 - Use the doubling cube. Gammons, backgammons and the Crawford rule count.
 - In unlimited play, "Automatic doubles" in New match doubles the cube on a tie in the opening roll.
 - Tap a checker, then tap where it goes, or drag it. One tap can use both dice.
+- With a checker on the bar, tap where it enters.
 - The turn ends by itself after the last move.
 - Undo, in the middle of the board, takes back moves until the next roll.
 - The checker you pick up has a gold ring that pulses.

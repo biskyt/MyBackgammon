@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -248,12 +249,15 @@ class ScreensTest {
         settings.options = BoardOptions()
         val vm = GameViewModel(MatchStore(dir), settings, { 1 }, io = Dispatchers.Unconfined)
         compose.setContent { AppRoot(vm) }
-        compose.onNodeWithText("Match length").assertIsDisplayed()
+        compose.onNodeWithText("Best of (games)").assertIsDisplayed()
         compose.onRoot().captureRoboImage("screenshots/new-match.png")
         compose.onNodeWithText("Unlimited").performClick()
         compose.onNodeWithText("Automatic doubles").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("screenshots/new-match-unlimited.png")
+        compose.onNodeWithContentDescription("Best of 5 games").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("screenshots/new-match-best-of.png")
     }
 
     @Test
