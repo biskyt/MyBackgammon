@@ -13,6 +13,8 @@ data class SideStats(
     val faces: List<Int> = List(SecureDice.FACES) { 0 },
     val hits: Int = 0,
     val turns: Int = 0,
+    /** The doubles that the player could not use in full: no move at all, or fewer than four moves. */
+    val doublesNotUsed: Int = 0,
 ) {
     /** These stats after a roll of [dice]. A double counts its pips four times, as the player moves them four times. */
     fun rolled(dice: List<Int>): SideStats {
@@ -42,6 +44,7 @@ data class SideStats(
         faces.zip(o.faces) { a, b -> a + b },
         hits + o.hits,
         turns + o.turns,
+        doublesNotUsed + o.doublesNotUsed,
     )
 }
 

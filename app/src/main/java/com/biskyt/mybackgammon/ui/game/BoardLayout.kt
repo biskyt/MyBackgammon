@@ -68,6 +68,9 @@ class BoardLayout(val width: Float, val height: Float, val clockwise: Boolean = 
     /** A checker's diameter: five fit along a point. */
     val checker = minOf(pointWidth * 0.9f, (rowHeight - labelHeight) / 5f)
 
+    /** The distance between the centres of two checkers in a stack: a diameter, and room for the shadow under each. */
+    val stackStep = checker * (1 + SHADOW_DROP / 2)
+
     /** True for the points along the top edge (13 to 24). */
     fun isTop(point: Int): Boolean = point >= 13
 
@@ -110,11 +113,14 @@ class BoardLayout(val width: Float, val height: Float, val clockwise: Boolean = 
         return Offset(c.center.x, if (isTop(point)) c.top + labelHeight / 2 else c.bottom - labelHeight / 2)
     }
 
-    /** The centre of checker [index] (0 at the board edge) of the [count] on [point]. Past five, they close up. */
+    /**
+     * The centre of checker [index] (0 at the board edge) of the [count] on [point]. The checkers stand apart, so the
+     * side and the shadow under each one stay clear of the next. When the point has no room for that, they close up.
+     */
     fun checkerCentre(point: Int, index: Int, count: Int): Offset {
         val c = column(point)
         val room = rowHeight - labelHeight - checker
-        val step = if (count > 5) room / (count - 1) else checker
+        val step = if (count > 1) minOf(stackStep, room / (count - 1)) else 0f
         val along = labelHeight + checker / 2 + index * step
         return Offset(c.center.x, if (isTop(point)) c.top + along else c.bottom - along)
     }

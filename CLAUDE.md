@@ -124,7 +124,11 @@ See also:
   with the checker.
 - **Foldable phones (Galaxy Z Fold 6):** the open screen in either orientation, and the cover screen held sideways. A narrow screen held upright shows "Turn your phone sideways".
 - **Stats:** the game in play (its cube and dice, `Totals.forGame`), this match, each pair of players and all players,
-  with Clear stats (after a question).
+  with Clear stats (after a question). "Doubles not used in full" (the owner, 2026-12-05, `SideStats.doublesNotUsed`,
+  counted in `Matches.endTurn`) counts the doubles with no move at all, or fewer than four moves.
+- **Stacks** (the owner, 2026-12-05, `BoardLayout.checkerCentre`): the checkers on a point stand apart: a diameter
+  and half of `SHADOW_DROP` from centre to centre (`stackStep`), so a checker's side and shadow do not cover the next. When the point
+  has no room for that, they close up evenly.
 
 ## Gotchas
 - **Board numbers** (core/Board.kt): points 1 to 24. White moves from 24 down to 1, Black from 1 up to 24. White's bar is 25 and its off is 0. Black's bar is 0 and its off is 25. `Target` (ui/game/BoardLayout.kt) keeps the bar and the tray apart from the points, so one number never means two places.

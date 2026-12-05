@@ -112,6 +112,7 @@
     <string name="stat_highest_cube">Highest cube</string>
     <string name="stat_rolls">Rolls</string>
     <string name="stat_doubles">Doubles rolled</string>
+    <string name="stat_doubles_not_used">Doubles not used in full</string>
     <string name="stat_double_pips">Pips from doubles</string>
     <string name="stat_pips_rolled">Pips rolled</string>
     <string name="stat_pips_each_roll">Pips for each roll</string>
