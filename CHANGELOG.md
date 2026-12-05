@@ -38,6 +38,8 @@
 - Choose the Classic look, Navy and turquoise, or Wood.
 - The Wood look has a cherry and oak board with brass hinges, and boxwood and ebony checkers.
 - The checkers look turned on a lathe, with rings and a sunk centre.
+- Checkers on a point stand apart while the point has room.
+- The stats count the doubles that a player could not use in full.
 - The game works on foldable phones, open or closed and held sideways.
 - The match in play is kept when you close the app.
 - See the stats of each match, of each pair of players, and of all players.

@@ -92,8 +92,8 @@ object Totals {
     }
 
     /**
-     * Each player's stats in the game of [match] on the board: the dice so far, with the hits of the turn in play, and
-     * the cube. Once the game is over, its result counts too, as the match counts it.
+     * Each player's stats in the game of [match] on the board: the dice so far, with the hits of the turn in play (and
+     * its double, when it cannot be used in full), and the cube. Once the game is over, its result counts too, as the match counts it.
      */
     fun forGame(match: MatchState): List<PlayerTotals> {
         val game = match.game
@@ -102,7 +102,8 @@ object Totals {
         return Side.entries.map { side ->
             // The hits of a turn go into the game's stats when it ends: count those of the turn in play here.
             val playing = if (moving != null && game.turn == side) moving.made.count { it.hit } else 0
-            val dice = game.stats[side].let { it.copy(hits = it.hits + playing) }
+            val stuck = if (moving != null && game.turn == side && Rules.isDouble(moving.dice) && Matches.mustPass(match)) 1 else 0
+            val dice = game.stats[side].let { it.copy(hits = it.hits + playing, doublesNotUsed = it.doublesNotUsed + stuck) }
             val won = over?.winner == side
             PlayerTotals(
                 match.name(side),

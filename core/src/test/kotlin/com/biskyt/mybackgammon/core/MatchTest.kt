@@ -135,6 +135,34 @@ class MatchTest {
     }
 
     @Test
+    fun `a double that cannot be used in full counts, and one used in full does not`() {
+        // White's last checker is on 13, and Black holds 7: the 6-6 has no move at all.
+        val b = board(white = mapOf(13 to 1), black = mapOf(7 to 2), whiteOff = 14)
+        fun whiteToMove(board: Board, dice: List<Int>) = MatchState("Ann", "Bob", 5, Game(board, Side.WHITE, Phase.Moving(dice, board)))
+        val blocked = whiteToMove(b, listOf(6, 6))
+        assertTrue(Matches.mustPass(blocked))
+        assertEquals(1, Matches.endTurn(blocked).game.stats.white.doublesNotUsed)
+        // The game's stats count it while the turn waits to pass.
+        assertEquals(1, Totals.forGame(blocked).first { it.name == "Ann" }.dice.doublesNotUsed)
+        // The 3-3 takes the checker from 13 to 7, and the third 3 lands on 4, which Black holds: two moves not made.
+        val partly = Matches.play(whiteToMove(board(white = mapOf(13 to 1), black = mapOf(4 to 2), whiteOff = 14), listOf(3, 3)), 13, 7)!!
+        assertTrue(Matches.mustPass(partly))
+        assertEquals(1, Matches.endTurn(partly).game.stats.white.doublesNotUsed)
+        // A double used in full is not counted, and nor is a roll that is not a double.
+        var match = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
+        match = Matches.play(Matches.play(match, 8, 5)!!, 6, 5)!!
+        match = Matches.roll(match, Side.BLACK, FixedDice(1, 1))
+        repeat(2) { match = Matches.play(match, 1, 3)!! }
+        assertEquals(Side.WHITE, match.game.turn)
+        assertEquals(0, match.game.stats.black.doublesNotUsed)
+        // White's 6 takes the checker from 13 to 7, and the 5 from 7 lands on 2, which Black holds.
+        val held = board(white = mapOf(13 to 1), black = mapOf(2 to 2), whiteOff = 14)
+        val stuck = Matches.play(whiteToMove(held, listOf(5, 6)), 13, 7)!!
+        assertTrue(Matches.mustPass(stuck))
+        assertEquals(0, Matches.endTurn(stuck).game.stats.white.doublesNotUsed)
+    }
+
+    @Test
     fun `the game in play gives each player its dice and the cube`() {
         val start = Matches.start("Ann", "Bob", 5).opened(FixedDice(3, 1))
         val (ann, bob) = Totals.forGame(start)

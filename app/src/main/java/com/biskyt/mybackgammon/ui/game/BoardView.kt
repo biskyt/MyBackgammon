@@ -575,7 +575,7 @@ internal fun DrawScope.drawChecker(centre: Offset, radius: Float, side: Side, th
     val c = theme.checker(side)
     val lifted = lift != null
     val shadow = theme.shadow.copy(alpha = if (lifted) 0.55f else 0.6f)
-    drawCircle(shadow, radius * if (lifted) 1.06f else 1f, centre + Offset(0f, radius * if (lifted) 0.4f else 0.24f))
+    drawCircle(shadow, radius * if (lifted) 1.06f else 1f, centre + Offset(0f, radius * if (lifted) 0.4f else SHADOW_DROP))
     // The side: the checker stands up from the board.
     drawCircle(c.edgeShadow, radius, centre + Offset(0f, radius * EDGE))
     drawCircle(c.edge, radius, centre + Offset(0f, radius * EDGE / 2))
@@ -630,6 +630,9 @@ private val OwnLayer = Modifier.fillMaxSize().graphicsLayer { }
 
 /** How far a checker's side shows under its face, as a part of its radius. */
 private const val EDGE = 0.16f
+
+/** How far a checker's shadow falls under it at rest, as a part of its radius. A stack leaves room for it. */
+internal const val SHADOW_DROP = 0.24f
 
 /** The rings turned into a checker's face, as parts of its radius. */
 private val LATHE_RINGS = listOf(0.22f, 0.36f, 0.5f, 0.8f, 0.9f)

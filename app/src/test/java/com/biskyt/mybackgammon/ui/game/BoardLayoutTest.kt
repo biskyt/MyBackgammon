@@ -2,6 +2,7 @@ package com.biskyt.mybackgammon.ui.game
 
 import androidx.compose.ui.geometry.Offset
 import com.biskyt.mybackgammon.core.Side
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -27,6 +28,30 @@ class BoardLayoutTest {
         assertTrue(anticlockwise.column(1).left > 500f)
         assertTrue(clockwise.column(1).right < 500f)
         assertTrue(anticlockwise.column(1).top > 400f)
+    }
+
+    @Test
+    fun `checkers stand apart while the point has room, and close up inside it when it has none`() {
+        for (layout in listOf(anticlockwise, BoardLayout(1000f, 400f))) {
+            for (point in listOf(6, 19)) {
+                val column = layout.column(point)
+                for (count in 2..15) {
+                    val centres = (0 until count).map { layout.checkerCentre(point, it, count) }
+                    val steps = centres.zipWithNext { a, b -> abs(b.y - a.y) }
+                    // The same step all along the stack: apart when it fits, else closed up to fill the point.
+                    steps.forEach { assertEquals(steps.first(), it, 0.01f) }
+                    val fits = (count - 1) * layout.stackStep + layout.checker <= column.height - layout.labelHeight
+                    if (fits) assertEquals(layout.stackStep, steps.first(), 0.01f)
+                    // The steps are equal, so only the end checkers can go past the column.
+                    for (end in listOf(centres.first(), centres.last())) {
+                        assertTrue(end.y - layout.checker / 2 >= column.top - 0.01f)
+                        assertTrue(end.y + layout.checker / 2 <= column.bottom + 0.01f)
+                    }
+                }
+            }
+            // Two or three checkers always have room to stand apart.
+            assertEquals(layout.stackStep, abs(layout.checkerCentre(6, 1, 3).y - layout.checkerCentre(6, 2, 3).y), 0.01f)
+        }
     }
 
     @Test

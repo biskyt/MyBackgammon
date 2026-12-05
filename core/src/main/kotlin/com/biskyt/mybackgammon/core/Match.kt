@@ -326,18 +326,19 @@ object Matches {
         val board = game.board.apply(game.turn, move)
         val made = moving.made + move
         if (board.off(game.turn) == Board.CHECKERS) {
-            val ended = game.copy(board = board, stats = withHits(game, made))
+            val ended = game.copy(board = board, stats = turnStats(game, made))
             return finish(state, ended, GameResult(game.turn, winKind(board, game.turn), game.cube.value))
         }
         return state.copy(game = game.copy(board = board, phase = moving.copy(made = made)))
     }
 
-    /** Ends the turn: the other player rolls next. */
+    /** Ends the turn: the other player rolls next. A double with moves not made counts as one not used in full. */
     fun endTurn(state: MatchState): MatchState {
         val game = state.game
         val moving = game.phase as? Phase.Moving ?: error("Not the time to end the turn")
         require(canEndTurn(state)) { "The play is not complete" }
-        return state.copy(game = game.copy(turn = game.turn.other, phase = Phase.ToRoll, stats = withHits(game, moving.made)))
+        val notUsed = Rules.isDouble(moving.dice) && !usedAllDice(state)
+        return state.copy(game = game.copy(turn = game.turn.other, phase = Phase.ToRoll, stats = turnStats(game, moving.made, notUsed)))
     }
 
     /** The next game of the match. The game after a player first reaches one point from the match length is Crawford. */
@@ -358,11 +359,9 @@ object Matches {
         }
     }
 
-    private fun withHits(game: Game, made: List<Move>): Stats = game.stats.with(game.turn) {
-        it.copy(
-            hits =
-            it.hits + made.count { m -> m.hit }
-        )
+    /** [game]'s stats after its player's turn: the hits of [made], and one more double [notUsed] in full when it is one. */
+    private fun turnStats(game: Game, made: List<Move>, notUsed: Boolean = false): Stats = game.stats.with(game.turn) {
+        it.copy(hits = it.hits + made.count { m -> m.hit }, doublesNotUsed = it.doublesNotUsed + if (notUsed) 1 else 0)
     }
 
     private fun finish(state: MatchState, game: Game, result: GameResult): MatchState = state.copy(
