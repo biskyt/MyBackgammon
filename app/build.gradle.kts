@@ -66,6 +66,15 @@ android {
             // A test JVM per two cores, up to 4 (each needs about 1 GB).
             it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            // The store listing's pictures (StoreAssetsTest) are made only when asked for: see store/README.md.
+            if (project.hasProperty("storeAssets")) {
+                it.systemProperty("roborazzi.test.record", "true")
+                // The pictures are not the task's declared outputs: the test runs each time, never from Gradle's cache.
+                it.outputs.upToDateWhen { false }
+                it.outputs.cacheIf { false }
+            } else {
+                it.filter.excludeTestsMatching("*StoreAssetsTest")
+            }
             // Robolectric downloads its Android image from Google's mirror of Maven Central, as Gradle does: Central
             // refuses busy cloud machines now and then (HTTP 429).
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
